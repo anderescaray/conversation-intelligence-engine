@@ -87,7 +87,8 @@ authorization: then make the change in a separate commit and note it in the PR a
     external hubs at runtime; models come from the local cache or our MLflow registry.
     Pipeline operators load their models in `warmup()`, and `Pipeline.analyze()` refuses to
     run before it. Known exception: the transcriber still loads its model lazily on first use
-    (tracked in #23). Do not add new lazy loading or self-instrumentation.
+    (tracked in #23). Do not add new lazy loading, and do not open spans or record
+    latency/error metrics inside `run()`.
 
 ## Code style
 
@@ -112,8 +113,8 @@ authorization: then make the change in a separate commit and note it in the PR a
   behaviour change, proven by an empty diff between the top of the stack and the original
   branch before anything is merged. Stacks are merged bottom-up with squash.
 - Fill in `.github/pull_request_template.md` completely, including how you tested.
-- Besides pushing to its branch and opening its draft PR, an author agent posts only its final
-  report, as a comment on its own PR (`gh pr comment N --body-file <file>`).
+- Besides pushing to its branch and opening its draft PR, an author agent posts only one
+  report per round of work, as a comment on its own PR (`gh pr comment N --body-file <file>`).
 - A reviewer agent posts its review on the PR with `gh pr review N --comment`, never
   `--approve` or `--request-changes`: approving is the human's decision. A reviewer agent
   does nothing else on GitHub.
