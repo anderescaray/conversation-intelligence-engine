@@ -92,6 +92,15 @@ Merge the winner. Record the comparison in `docs/LOG.md`, because it makes good 
 - Squash-merge. After each merge, tell the remaining agents: `git fetch && git rebase origin/main`, then re-run tests.
 - Conflicts in shared files (`pyproject.toml`, `uv.lock`, `.env.example`): you resolve them, not the agent.
 
+## Stacked PRs
+
+As an exception to one task = one PR, a PR above ~600 changed lines is split into a stack of
+PRs by topic. The split itself introduces no behaviour change, proven by an empty diff between
+the top of the stack and the original branch before anything is merged. Stacks are merged
+bottom-up with squash (rebasing the remaining PRs onto `origin/main` after each merge). Review
+agents post their review on each PR with `gh pr review --comment` and never approve: approving
+is the human's decision, and a reviewer agent does nothing else on GitHub.
+
 ## Logging what you learn
 
 Keep `docs/LOG.md` as a dated engineering journal: decisions, agent failures, surprises,
