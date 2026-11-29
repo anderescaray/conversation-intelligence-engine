@@ -6,6 +6,7 @@ container header. Every check happens before a single frame is decoded.
 """
 
 import logging
+import math
 import os
 import stat
 import time
@@ -30,7 +31,9 @@ _PROBE_OPTIONS = {"format_whitelist": "wav,mp3,flac,ogg", "protocol_whitelist": 
 
 _logger = logging.getLogger(__name__)
 
-AudioRejection = Literal["outside_spool", "not_found", "too_large", "too_long", "unreadable"]
+AudioRejection = Literal[
+    "outside_spool", "not_found", "too_large", "too_long", "invalid_duration", "unreadable"
+]
 
 
 class AudioRejectedError(ConvIntelError):
@@ -54,6 +57,9 @@ class AudioSpool:
         self.max_duration_s = max_duration_s
 
     def check_duration(self, duration_s: float) -> None:
+        # NaN compares false against everything, so the limit check alone would accept it.
+        if not math.isfinite(duration_s) or duration_s < 0:
+            raise AudioRejectedError("invalid_duration")
         if duration_s > self.max_duration_s:
             raise AudioRejectedError("too_long")
 
