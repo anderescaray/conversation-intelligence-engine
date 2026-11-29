@@ -1,3 +1,4 @@
+import math
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any, cast
@@ -11,6 +12,7 @@ from fastapi.testclient import TestClient
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from pydantic import SecretStr
 
+from convintel.api import audio
 from convintel.api import twilio as twilio_module
 from convintel.api.twilio import EMPTY_TWIML, MAX_FORM_BYTES
 from convintel.config import Settings
@@ -259,6 +261,28 @@ def test_recording_with_an_invalid_duration_is_400_before_fetching(
     response = post(twilio, RECORDING, {**recording, "RecordingDuration": duration})
     assert response.status_code == 400
     assert fetcher.calls == 0
+
+
+def test_recording_with_a_nan_header_duration_is_422_after_fetching(
+    make_app: Callable[..., FastAPI],
+    pipeline: FakePipeline,
+    transcriber: FakeTranscriber,
+    recording: dict[str, str],
+    spool_dir: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # RecordingDuration is valid, so the normalizer passes; the guard runs on the header probe.
+    fetched = spool_dir / "RE-synthetic.wav"
+    fetcher = FakeFetcher(lambda spool: write_wav(fetched, seconds=1))
+    monkeypatch.setattr(audio, "_probe_duration_s", lambda _path: math.nan)
+    with TestClient(make_app(fetcher=fetcher)) as client:
+        response = post(client, RECORDING, {**recording, "RecordingDuration": "1"})
+    assert response.status_code == 422
+    assert response.json() == {"detail": "Audio rejected.", "reason": "invalid_duration"}
+    assert fetcher.calls == 1
+    assert not transcriber.calls
+    assert not pipeline.seen
+    assert not fetched.exists()
 
 
 def test_fetched_file_outside_the_spool_is_rejected(
