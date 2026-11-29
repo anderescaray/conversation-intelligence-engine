@@ -77,4 +77,98 @@ Prediction, written in the body of the commit that adds this section, before the
 
 ## Results
 
-Pending: validation run (phase 4), then test once (phase 5).
+### Validation (n = 1 002, 150 below τ): **FAIL**, the flag stays off
+
+One run, at commit `f550b7c`, concurrency 4, fuse 0.40 USD; complete (150 of 150 evaluated, fuse
+not tripped).
+
+| | Verifier right | Verifier wrong | NONE | Failed |
+|---|---|---|---|---|
+| **Classifier right (91)** | 53 (no change) | 27 (break) | 11 (break) | 0 |
+| **Classifier wrong (59)** | 21 (fix) | 30 (no change) | 8 (neutral) | 0 |
+
+| | Value |
+|---|---|
+| Fixes / breaks / neutral NONE / no change | 21 / 38 / 8 / 83 |
+| Net (fixes − breaks) | **−17** |
+| Exact two-sided McNemar p | 0.036 |
+| Outcomes confirmed / overridden / rejected / failed | 67 / 64 / 19 / 0 |
+| recall@5 of the cases / fix ceiling | 93.3 % / 49 |
+| Accuracy below τ: classifier / hybrid | 60.7 % / **49.3 %** |
+| Accuracy on all 1 002: classifier / hybrid | 91.6 % / **89.9 %** |
+| Cost: billed / per case | 0.239 USD / 0.0016 USD |
+| Verifier latency p50 / p95 | 1 229 ms / 1 585 ms |
+
+| Condition | Observed | Required | Result |
+|---|---|---|---|
+| net = fixes − breaks | −17 (21 − 38) | ≥ 8 | **FAIL** |
+| exact two-sided McNemar p | 0.036 | < 0.05 | PASS |
+| rejected share | 12.7 % (19/150) | ≤ 10 % | **FAIL** |
+| failed | 0 | ≤ 0 | PASS |
+
+**The verifier makes the product worse.** The p condition passes, but in the wrong direction:
+breaks outnumber fixes significantly. The two-sided test is not directional; the net condition is
+what catches it. A future criterion could use a one-sided test, decided by the human before
+another run.
+
+Cost check: the billed total read from `convintel_llm_cost_usd_total` equals the sum of the
+results' `cost_usd` (0.239 USD), with no unpriced result. That is about twice the estimate in
+`verifier-candidates.md` (k = 5, utterance scenario: 0.307 USD for 383 cases, 0.0008 per case).
+The run did not record tokens per case, so the gap is not broken down.
+
+### Where it goes wrong (labels and ids only, from the raw JSON)
+
+- **It does not trust the top-1 enough.** It confirms the classifier in 45 % of cases, while the
+  classifier is right in 61 %. 27 of the 91 right cases are moved to another candidate. The
+  chosen label was at rank 2, 3, 4 or 5 in 13, 8, 3 and 3 of them, so it is not just rank 2.
+- **The moves are near-synonym pairs**, the same confusions the classifier has:
+  `direct_debit_payment_not_recognised` → `card_payment_not_recognised`,
+  `Refund_not_showing_up` → `request_refund`, `wrong_exchange_rate_for_cash_withdrawal` →
+  `exchange_rate`. One description sentence per label does not carry Banking77's annotation
+  conventions; the fine-tuned classifier learned them from 9 000 examples.
+- **Confidence does not separate the breaks.** Among the right cases the classifier's median
+  confidence is 0.73 for those broken and 0.71 for those kept: no cheaper τ fixes this.
+- **Fixes are mostly rank 2** (15 of 21; 5 at rank 3, 1 at rank 4). 21 of a ceiling of 49.
+- **NONE is used too often** (19, over the 10 % limit), and 11 of those are on cases the
+  classifier had right. It answered NONE on 5 of the 10 cases whose label is not among the
+  candidates, the only cases where NONE is correct.
+
+### Prediction versus observed
+
+| | Predicted (range) | Observed |
+|---|---|---|
+| Fixes | 25 (20-30) | 21, inside |
+| Breaks | 18 (12-22) | **38**, far outside |
+| Rejected | 12 (6-18) | 19, just outside |
+| Net / p | +7 / 0.36 | −17 / 0.036 |
+| Verdict | FAIL | FAIL, for a different reason |
+
+The verdict was right, the mechanism was not. I underestimated how often the verifier moves a
+right top-1 to another candidate: I assumed about 15 % of the right cases, the run shows 30 %
+moved plus 12 % NONE.
+
+### Test
+
+Not run. Phase 5 runs only with the human's explicit OK. With validation failing, test no
+longer decides anything.
+
+## Limitations
+
+- **Single sentences, not conversations.** Each case is one Banking77 utterance. In production the
+  verifier reads a whole redacted conversation, with more context and a different below-τ
+  population (see [`verifier-candidates.md`](verifier-candidates.md#single-utterances-versus-whole-conversations)).
+  The result says the verifier is harmful on single utterances. It does not show that it would be
+  harmful on conversations.
+- **Banking77 labels are annotation conventions.** Many breaks are pairs where an outside reader
+  could argue either way. That favours the fine-tuned classifier by construction, but it is also
+  the label set the product serves.
+- **No Presidio.** Cases are marked `redacted=True` without running the redactor (Banking77 has
+  no real PII). Production would redact first, which can change some utterances (amounts,
+  dates).
+- **Small sample.** 150 cases, 59 discordant pairs. The size of the harm is uncertain, but its
+  direction is not (p = 0.036).
+- **One model, one prompt.** `claude-haiku-4-5`, `intent_verifier/v1`, descriptions v3, at
+  temperature 0. A different prompt (for example one that defers to the top-1 unless the text
+  clearly contradicts it) would be a new prompt version and a new pre-registered gate.
+- **Re-measure on the golden set (#35).** The decision should be repeated at conversation level
+  on the T06 golden set, together with τ, before the verifier is considered again.
