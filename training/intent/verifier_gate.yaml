@@ -1,0 +1,31 @@
+# Pre-registered evaluation gate for the T10 LLM intent verifier (INTENT_VERIFIER_ENABLED).
+# Committed before any paid call. Every key maps to VerifierGateConfig in verifier_gate.py.
+# The decision is taken on validation only; test is reported once, afterwards, and decides nothing.
+
+# The decision rule: the flag may be turned on only if ALL of these hold on validation.
+# Scoring per below-τ case: fix = classifier wrong, verifier right; break = classifier right and
+# verifier wrong or NONE; NONE when the classifier was wrong is neutral; anything else is no change.
+criterion:
+  decision_split: validation
+  min_net: 8               # fixes - breaks
+  max_p_value: 0.05        # exact two-sided McNemar on (fixes, breaks), strictly below
+  max_rejected_share: 0.10 # NONE answers over all evaluated cases, at most
+  max_failed: 0            # verifier calls ending in a ConvIntelError
+
+# What is evaluated: exactly the production configuration. The script aborts if the verifier it
+# builds, the classifier bundle or the below-τ population differ from this.
+expected:
+  classifier_model_id: intent-classifier/v1   # intent-classifier@champion
+  tau: 0.861
+  top_k: 5                                    # convintel.pipeline.factory.VERIFIER_TOP_K
+  llm_model_id: anthropic:claude-haiku-4-5    # Settings defaults; must be priced in PRICES
+  prompt_id: intent_verifier/v1
+  descriptions_version: 3
+  below_tau:                                  # reports/verifier-candidates.md
+    validation: 150
+    test: 383
+
+# Operational limits of a run (the cost fuse itself is --max-cost-usd, required for real runs).
+run:
+  concurrency: 4
+  fuse_seed_call_usd: 0.003   # assumed worst cost of one call until one has been observed
