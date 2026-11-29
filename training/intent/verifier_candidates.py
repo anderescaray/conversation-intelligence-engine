@@ -21,6 +21,7 @@ import subprocess
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Literal
 
 import numpy as np
 import yaml
@@ -33,8 +34,8 @@ from convintel.operators.intent import DEFAULT_MODEL_URI, softmax
 from convintel.operators.intent.model import DEFAULT_CACHE_DIR, load_bundle, resolve_model_uri
 from convintel.operators.intent.operator import pick_intent
 
-from .config import load_config
-from .data import load_split, stratified_split
+from .config import TrainConfig, load_config
+from .data import LabeledTexts, load_split, stratified_split
 
 DEFAULT_STUDY_CONFIG = Path(__file__).resolve().parent / "verifier_candidates.yaml"
 OUTPUT_DIR = Path(__file__).resolve().parent / "outputs"
@@ -332,6 +333,25 @@ def read_descriptions(config: VerifierStudyConfig) -> dict[str, str]:
     return dicts[config.taxonomy_name]
 
 
+type SplitName = Literal["validation", "test"]
+
+
+def load_splits(train_cfg: TrainConfig) -> dict[SplitName, tuple[LabeledTexts, NDArray[np.int64]]]:
+    """Validation and test, each with the row of every example in its official Banking77 file.
+
+    Validation is the same stratified share of train that T03 used to choose T and τ; test is the
+    official test split. The rows identify an example across runs (the verifier gate builds its
+    conversation ids from them).
+    """
+    train = load_split("train")
+    _, val_idx = stratified_split(train.labels, train_cfg.val_fraction, train_cfg.seed)
+    test = load_split("test")
+    return {
+        "validation": (train.subset(val_idx), val_idx),
+        "test": (test, np.arange(len(test.texts), dtype=np.int64)),
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Candidate recall@k below τ for the verifier.")
     parser.add_argument("--config", type=Path, default=DEFAULT_STUDY_CONFIG)
@@ -354,12 +374,8 @@ def main(argv: list[str] | None = None) -> int:
     if missing:
         raise ValueError(f"no description for {sorted(missing)}")
 
-    train = load_split("train")
-    _, val_idx = stratified_split(train.labels, train_cfg.val_fraction, train_cfg.seed)
-    splits = {"validation": train.subset(val_idx), "test": load_split("test")}
-
     reports: list[SplitReport] = []
-    for name, data in splits.items():
+    for name, (data, _) in load_splits(train_cfg).items():
         if tuple(data.label_names) != tuple(model.labels):
             raise ValueError(f"{name} label ids do not match the model's label order")
         probs = softmax(model.predict_logits(data.texts), model.temperature)
