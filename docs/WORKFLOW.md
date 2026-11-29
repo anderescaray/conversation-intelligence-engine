@@ -3,12 +3,12 @@
 ## Roles
 
 - **You (tech lead):** own the contracts, write task briefs, review every PR, merge, integrate.
-- **Agents (implementers):** one task per branch, one PR per task, never merge.
+- **Agents (implementers):** one task per branch, one PR per task (see Stacked PRs), never merge.
   - **Claude Code** (Pro plan) and **Pi** run locally, each in its own git worktree.
   - **Devin** runs in its own cloud environment and pushes its branch and PR itself.
   - **Cursor** is for interactive review and small fixes you drive; it owns no lane.
 
-## One task = one branch = one agent
+## One task = one branch = one agent (see Stacked PRs)
 
 1. Pick a task from `docs/tasks/` (and its GitHub issue) whose dependencies are merged.
 2. Create the branch named after the task: `lane-c/T03-intent-classifier`.
@@ -19,7 +19,7 @@
 4. **Check that the agent actually started.** A freshly launched TUI can leave the prompt sitting
    unsubmitted. Glance at each session after launch.
 5. Let it work. Steer when it drifts out of scope.
-6. The agent opens a PR that references the issue. You review with the checklist below.
+6. The agent opens a draft PR that references the issue. You review with the checklist below.
 
 ### Kickoff prompt (same for every agent)
 
@@ -27,7 +27,7 @@
 Read AGENTS.md, docs/ARCHITECTURE.md and docs/tasks/<TASK_FILE>.md.
 Implement the task exactly as specified, staying inside the allowed paths.
 Work in small commits. Run ruff, pyright and pytest before each commit.
-When all acceptance criteria pass, open a PR using the template.
+When all acceptance criteria pass, open a draft PR using the template.
 List any assumptions at the top of the PR description.
 ```
 
@@ -91,6 +91,20 @@ Merge the winner. Record the comparison in `docs/LOG.md`, because it makes good 
 
 - Squash-merge. After each merge, tell the remaining agents: `git fetch && git rebase origin/main`, then re-run tests.
 - Conflicts in shared files (`pyproject.toml`, `uv.lock`, `.env.example`): you resolve them, not the agent.
+
+## Stacked PRs
+
+As an exception to one task = one PR, a PR above ~600 changed lines is split into a stack of
+PRs by topic. The split itself introduces no behaviour change, proven by an empty diff between
+the top of the stack and the original branch before anything is merged. Stacks are merged
+bottom-up with squash (rebasing the remaining PRs onto `origin/main` after each merge).
+
+## Agents on GitHub
+
+- **Author agent:** besides pushing to its branch and opening its draft PR, it posts only one
+  report per round of work, as a comment on its own PR (`gh pr comment N --body-file <file>`).
+- **Reviewer agent:** posts its review on the PR with `gh pr review N --comment` and never
+  approves: approving is the human's decision. It does nothing else on GitHub.
 
 ## Logging what you learn
 
