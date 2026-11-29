@@ -149,8 +149,39 @@ moved plus 12 % NONE.
 
 ### Test
 
-Not run. Phase 5 runs only with the human's explicit OK. With validation failing, test no
-longer decides anything.
+**Not run, by the human's decision.** The 383 test cases below τ stay untouched for a future
+verifier version: they have not been seen by any verifier, so the next gate can still report on
+them once. `INTENT_VERIFIER_ENABLED` stays off. This gate's pre-registered criterion is not
+changed after the fact.
+
+## Lessons for the next gate
+
+- **Pre-register a one-sided test, or require the direction explicitly.** Here the two-sided
+  McNemar condition passed (p = 0.036) because the verifier was significantly *worse*
+  (21 fixes, 38 breaks). Only the net condition blocked it. The next gate should test
+  H1: fixes > breaks, or require fixes > breaks next to p.
+- **Size the fuse from measured cost.** The estimate before the run was about half the real
+  cost: about 0.0008-0.0010 USD per call (0.15 USD for 150 cases, from the token assumptions in
+  `verifier-candidates.md`). The run billed **0.239 USD, 0.00159 USD per call** with
+  `claude-haiku-4-5`, `intent_verifier/v1`, top-5 and one-sentence inputs. Whole conversations
+  will cost more per call. The fuse held with margin only because it was set at 0.40.
+
+## Hypotheses for a v2 verifier
+
+None implemented. Each one is a new verifier version (a new prompt version where it applies)
+and needs its own pre-registered gate, on validation first, with test kept for the final report.
+
+1. **Show the classifier's top-1 or its probabilities.** This revisits the current design
+   decision that the verifier never sees which candidate the classifier preferred, nor its
+   probabilities (`src/convintel/pipeline/README.md`). The cost is anchoring, which the shuffle
+   was meant to avoid.
+2. **Few-shot Banking77 examples per candidate.** A few train utterances per label would carry
+   the annotation conventions that one description sentence misses.
+3. **Override only when the top-1 is clearly wrong.** Ask whether the top-1 fits, and pick
+   another candidate only when the text contradicts it, instead of an open choice among five.
+4. **A larger model** than `claude-haiku-4-5`, priced in `PRICES` before any run.
+5. **Full conversations from the golden set (#35)** instead of single utterances, together with
+   τ re-tuned at conversation level.
 
 ## Limitations
 
