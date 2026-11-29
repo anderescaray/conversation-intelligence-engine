@@ -251,6 +251,16 @@ def test_recording_too_long_is_rejected_before_fetching(
     assert fetcher.calls == 0
 
 
+@pytest.mark.parametrize("duration", ["nan", "inf", "-inf", "-1"])
+def test_recording_with_an_invalid_duration_is_400_before_fetching(
+    twilio: TestClient, fetcher: FakeFetcher, recording: dict[str, str], duration: str
+) -> None:
+    # The ingest normalizer rejects these, so `check_duration` is defence in depth here.
+    response = post(twilio, RECORDING, {**recording, "RecordingDuration": duration})
+    assert response.status_code == 400
+    assert fetcher.calls == 0
+
+
 def test_fetched_file_outside_the_spool_is_rejected(
     make_app: Callable[..., FastAPI],
     transcriber: FakeTranscriber,

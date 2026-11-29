@@ -1,3 +1,4 @@
+import math
 from pathlib import Path
 
 import pytest
@@ -72,3 +73,11 @@ def test_check_duration_uses_the_same_limit(spool_dir: Path) -> None:
     spool.check_duration(10)
     with pytest.raises(AudioRejectedError):
         spool.check_duration(10.5)
+
+
+def test_check_duration_boundary_is_inclusive(spool_dir: Path) -> None:
+    spool = AudioSpool(spool_dir, max_duration_s=3600.0)
+    spool.check_duration(3600.0)
+    with pytest.raises(AudioRejectedError) as caught:
+        spool.check_duration(math.nextafter(3600.0, math.inf))
+    assert caught.value.reason == "too_long"
