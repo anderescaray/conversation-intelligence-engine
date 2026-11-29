@@ -75,8 +75,8 @@ authorization: then make the change in a separate commit and note it in the PR a
    (LLM APIs, Twilio, model downloads) in unit tests. Put anything that hits the network behind `@pytest.mark.integration`.
 9. **Instrument what you build.** New code paths emit an OTel span and, if user-facing,
    a Prometheus metric following the naming in `docs/ARCHITECTURE.md#telemetry`.
-   *Target contract (T10):* operators do not instrument themselves: they annotate the current
-   span, and the pipeline wraps every operator call with `traced()` (spans + latency/error metrics).
+   Operators do not instrument themselves: they annotate the current span, and the pipeline
+   wraps every operator call with `traced()` (spans + latency/error metrics).
    Phoenix groups traces by `openinference.project.name`.
 10. **Never relax ruff, pyright or pytest configuration to make checks pass.** Fix the code or
     report it in the PR.
@@ -84,11 +84,9 @@ authorization: then make the change in a separate commit and note it in the PR a
     there, never in base deps or `dev`. Code that needs them must skip cleanly without them
     (`pytest.importorskip` + the `gpu` marker) so CI stays green. Never download models from
     external hubs at runtime; models come from the local cache or our MLflow registry.
-    *Target contract (T10):* models are loaded in `warmup()`.
-
-*Target contract (T10)* marks rules that land with T10 (branch `lane-g/T10-graph`). Until T10 is
-merged, some operators still open their own spans and some models load lazily on first use
-(tracked in #23); do not add new self-instrumentation or lazy loading.
+    Pipeline operators load their models in `warmup()`, and `Pipeline.analyze()` refuses to
+    run before it. Known exception: the transcriber still loads its model lazily on first use
+    (tracked in a follow-up issue).
 
 ## Code style
 
@@ -99,16 +97,23 @@ merged, some operators still open their own spans and some models load lazily on
 - Errors: raise domain exceptions from `convintel.errors`; never swallow exceptions silently.
   When the original exception could contain conversation text, the new error carries only
   `type(exc).__name__` and is raised with `raise ... from None`.
-- *Target contract (T10):* the pipeline only catches `ConvIntelError`: an expected failure
-  degrades to a `None` result plus `"<operator>:<ErrorType>"`. Any other exception is a bug
-  and propagates.
+- The pipeline only catches `ConvIntelError`. Fail-open operators (sentiment, summary,
+  intent) degrade to a `None` result plus `"<operator>:<ErrorType>"`; PII fails closed with
+  `PipelineError`; a failed verifier keeps the classifier's label and records
+  `"intent_verifier:<ErrorType>"`. Any other exception is a bug and propagates.
 
 ## Git and PRs
 
 - Branch: `lane-<x>/<task-id>-<slug>` (e.g. `lane-c/T03-intent-classifier`).
 - Conventional commits: `feat(intent): add confidence calibration`.
 - One task = one PR. Keep PRs under ~400 changed lines when possible.
+- PRs above ~600 changed lines are split into a stack of PRs by topic with no behaviour change,
+  proven by an empty diff between the top of the stack and the original branch.
 - Fill in `.github/pull_request_template.md` completely, including how you tested.
+- An author agent posts its final report as a comment on its own PR
+  (`gh pr comment N --body-file <file>`), and nothing else on GitHub.
+- A reviewer agent posts its review on the PR with `gh pr review N --comment`, never
+  `--approve` or `--request-changes`: approving is the human's decision.
 - Do not merge. The human reviews and merges every PR.
 
 ## Definition of done
