@@ -55,8 +55,13 @@ app = create_app(
   signature can be verified without them).
 - **Audio** (`AudioSpool`): `audio_uri` must resolve (symlinks followed) to a regular file inside
   the spool directory, at most 128 MiB and 3600 s by its container header. Twilio recordings are
-  also rejected by `RecordingDuration` before any download. Confinement is checked before
-  existence, so rejections do not reveal files outside the spool.
+  also rejected by `RecordingDuration` before any download; a non-finite or negative
+  `RecordingDuration` is a 400 from the ingest normalizer. A non-finite (NaN, ±inf) or negative
+  duration from the container header is rejected by `AudioSpool.check_duration` as
+  `invalid_duration` (422) before the limit check, since NaN compares false against any limit.
+  The header probe runs on every `audio_uri` of `POST /v1/conversations` (with or without
+  turns) and on every recording `POST /v1/twilio/recording` downloads. Confinement is checked
+  before existence, so rejections do not reveal files outside the spool.
 - **Spool lifecycle**: recordings the API fetched (Twilio) are deleted when transcription ends,
   on success or failure (`recordings.fetched_recording`); Twilio keeps the original and retries,
   so a retry refetches. Files clients placed for `POST /v1/conversations` are never deleted by

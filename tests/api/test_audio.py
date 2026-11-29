@@ -1,8 +1,10 @@
+import math
 from pathlib import Path
 
 import pytest
 from api_support import write_wav
 
+from convintel.api import audio
 from convintel.api.audio import AudioRejectedError, AudioSpool
 
 
@@ -72,3 +74,31 @@ def test_check_duration_uses_the_same_limit(spool_dir: Path) -> None:
     spool.check_duration(10)
     with pytest.raises(AudioRejectedError):
         spool.check_duration(10.5)
+
+
+def test_check_duration_boundary_is_inclusive(spool_dir: Path) -> None:
+    spool = AudioSpool(spool_dir, max_duration_s=3600.0)
+    spool.check_duration(3600.0)
+    with pytest.raises(AudioRejectedError) as caught:
+        spool.check_duration(math.nextafter(3600.0, math.inf))
+    assert caught.value.reason == "too_long"
+
+
+@pytest.mark.parametrize("duration", [math.nan, math.inf, -math.inf, -1.0, -1e-300])
+def test_check_duration_rejects_non_finite_and_negative(spool_dir: Path, duration: float) -> None:
+    with pytest.raises(AudioRejectedError) as caught:
+        AudioSpool(spool_dir).check_duration(duration)
+    assert caught.value.reason == "invalid_duration"
+
+
+@pytest.mark.parametrize("duration", [0.0, -0.0])
+def test_check_duration_accepts_zero(spool_dir: Path, duration: float) -> None:
+    AudioSpool(spool_dir).check_duration(duration)
+
+
+def test_resolve_rejects_a_nan_header_duration(
+    spool_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    write_wav(spool_dir / "a.wav")
+    monkeypatch.setattr(audio, "_probe_duration_s", lambda _path: math.nan)
+    assert reason(AudioSpool(spool_dir), "a.wav") == "invalid_duration"

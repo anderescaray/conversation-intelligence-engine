@@ -1,5 +1,6 @@
 import json
 import logging
+import math
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -11,6 +12,7 @@ from fastapi.testclient import TestClient
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from prometheus_client import REGISTRY, generate_latest
 
+from convintel.api import audio
 from convintel.api.limits import BODY_TOO_LARGE, MAX_CONVERSATION_BYTES
 from convintel.errors import (
     ConvIntelError,
@@ -167,6 +169,22 @@ def test_overlong_audio_is_413(make_app: Callable[..., FastAPI], spool_dir: Path
         response = client.post(ROUTE, json=chat(turns=[], audio_uri="long.wav"))
     assert response.status_code == 413
     assert response.json()["reason"] == "too_long"
+
+
+def test_nan_audio_duration_is_422_before_transcribing(
+    client: TestClient,
+    pipeline: FakePipeline,
+    transcriber: FakeTranscriber,
+    spool_dir: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    write_wav(spool_dir / "call.wav")
+    monkeypatch.setattr(audio, "_probe_duration_s", lambda _path: math.nan)
+    response = client.post(ROUTE, json=chat(turns=[], audio_uri="call.wav"))
+    assert response.status_code == 422
+    assert response.json() == {"detail": "Audio rejected.", "reason": "invalid_duration"}
+    assert not transcriber.calls
+    assert not pipeline.seen
 
 
 @pytest.mark.parametrize(
