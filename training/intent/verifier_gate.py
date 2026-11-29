@@ -202,6 +202,9 @@ class CaseRecord(BaseModel):
     score: Score
     latency_ms: float
     cost_usd: float | None
+    input_tokens: int | None
+    output_tokens: int | None
+    """Tokens of the verified result (None when the call failed); counts only, never text."""
     errors: list[str]
 
 
@@ -238,9 +241,11 @@ def record_case(
         outcome: Outcome = "failed"
         verified: str | None = None
         cost = None
+        input_tokens = output_tokens = None
     else:
         verified = result.output.label
         cost = result.cost_usd
+        input_tokens, output_tokens = result.input_tokens, result.output_tokens
         if verified == UNKNOWN_LABEL:
             outcome = "rejected"
         elif verified == classified.label:
@@ -259,6 +264,8 @@ def record_case(
         score=score_case(case.truth, classified.label, outcome, label),
         latency_ms=latency_ms,
         cost_usd=cost,
+        input_tokens=input_tokens,
+        output_tokens=output_tokens,
         errors=errors,
     )
 
@@ -277,7 +284,7 @@ async def run_cases(
     verifier: IntentVerifier,
     *,
     concurrency: int,
-    max_cost_usd: float,
+    max_cost_usd: float | None,
     spent_usd: Callable[[], float],
     seed_call_usd: float,
     clock: Callable[[], float] = time.perf_counter,
@@ -288,6 +295,7 @@ async def run_cases(
     costliest call seen (``seed_call_usd`` until one is seen) could exceed ``max_cost_usd``, no
     further case starts; those in flight finish. ``spent_usd`` reads the billed total, failed
     calls included. A tripped fuse leaves the run incomplete, which the verdict reports as such.
+    ``max_cost_usd=None`` means no fuse, which only a dry run may use.
     """
     if concurrency < 1:
         raise ValueError("concurrency must be at least 1")
@@ -311,7 +319,7 @@ async def run_cases(
     async with asyncio.TaskGroup() as group:
         for index, case in enumerate(cases):
             await slots.acquire()
-            if spent_usd() + concurrency * costliest > max_cost_usd:
+            if max_cost_usd is not None and spent_usd() + concurrency * costliest > max_cost_usd:
                 slots.release()
                 tripped = True
                 break
@@ -533,7 +541,8 @@ class RunMeta(BaseModel):
     prompt_id: str
     descriptions_version: int
     concurrency: int
-    max_cost_usd: float
+    max_cost_usd: float | None
+    """None only for a dry run without a fuse; never infinity, which strict JSON cannot hold."""
     git_commit: str
     started_at: str
 
@@ -730,7 +739,7 @@ async def _main(args: argparse.Namespace) -> int:
             "FakeVerifier",
             "fake:dry-run",
         )
-        max_cost = args.max_cost_usd if args.max_cost_usd is not None else float("inf")
+        max_cost: float | None = args.max_cost_usd
     else:
         client, real = production_verifier(settings)
         await real.warmup()
@@ -780,17 +789,31 @@ async def _main(args: argparse.Namespace) -> int:
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     kind = "dry-run" if args.dry_run else "run"
     out = args.output_dir / f"verifier-gate-{split}-{kind}-{stamp}.json"
-    out.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    out.write_text(json.dumps(payload, indent=2, allow_nan=False), encoding="utf-8")
     print(f"wrote {out}\n")
     print(render_report(meta, summary, verdict))
     return 0 if summary.complete else 1
+
+
+def positive_finite_usd(value: str) -> float:
+    """A cost fuse in USD. NaN and infinity are refused: every comparison with NaN is False and
+    nothing exceeds infinity, so either would silently disable the fuse."""
+    try:
+        usd = float(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not a number: {value!r}") from None
+    if not math.isfinite(usd) or usd <= 0:
+        raise argparse.ArgumentTypeError(f"must be finite and > 0, got {value!r}")
+    return usd
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Evaluation gate for the LLM intent verifier.")
     parser.add_argument("--split", choices=["validation", "test"], required=True)
     parser.add_argument("--dry-run", action="store_true", help="fake verifier, no API calls")
-    parser.add_argument("--max-cost-usd", type=float, default=None, help="cost fuse (real runs)")
+    parser.add_argument(
+        "--max-cost-usd", type=positive_finite_usd, default=None, help="cost fuse (real runs)"
+    )
     parser.add_argument("--concurrency", type=int, default=None)
     parser.add_argument("--confirm-test", action="store_true", help="required for --split test")
     parser.add_argument("--config", type=Path, default=DEFAULT_GATE_CONFIG)
@@ -800,8 +823,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     args = parser.parse_args(argv)
     if args.split == "test" and not args.confirm_test:
         parser.error("--split test is the one-shot final report: add --confirm-test")
-    if not args.dry_run and (args.max_cost_usd is None or args.max_cost_usd <= 0):
-        parser.error("a real run needs a positive --max-cost-usd")
+    if not args.dry_run and args.max_cost_usd is None:
+        parser.error("a real run needs --max-cost-usd")
     if args.concurrency is not None and args.concurrency < 1:
         parser.error("--concurrency must be at least 1")
     return args

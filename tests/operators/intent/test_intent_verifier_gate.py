@@ -5,6 +5,7 @@ No torch, data or network: the classifier is replaced by hand-built `IntentOutpu
 """
 
 import asyncio
+import json
 from collections.abc import Iterator
 from typing import Any
 
@@ -35,6 +36,7 @@ from training.intent.verifier_gate import (
     FakeVerifier,
     GateCase,
     GateSummary,
+    RunMeta,
     RunResult,
     VerifierGateConfig,
     build_cases,
@@ -45,6 +47,7 @@ from training.intent.verifier_gate import (
     load_gate_config,
     make_conversation,
     mcnemar_exact_p,
+    parse_args,
     production_verifier,
     record_case,
     run_cases,
@@ -226,6 +229,7 @@ def test_record_case_derives_the_outcome_and_keeps_no_text() -> None:
 
     assert (record.outcome, record.label, record.score) == ("overridden", "b", "fix")
     assert (failed.outcome, failed.label, failed.score) == ("failed", "a", "no_change")
+    assert (failed.input_tokens, failed.output_tokens) == (None, None)
     assert "synthetic utterance" not in record.model_dump_json()
 
 
@@ -515,3 +519,68 @@ async def test_the_real_verifier_runs_through_the_gate_and_the_cost_counter() ->
     per_call = (100 * 1.00 + 20 * 5.00) / 1_000_000  # PRICES for claude-haiku-4-5
     assert run.spent_usd == pytest.approx(2 * per_call)
     assert [r.cost_usd for r in run.records] == pytest.approx([per_call, per_call])
+    assert [(r.input_tokens, r.output_tokens) for r in run.records] == [(100, 20), (100, 20)]
+
+
+# --- The cost fuse argument -------------------------------------------------------------------
+
+REAL_RUN = ["--split", "validation"]
+
+
+@pytest.mark.parametrize("value", ["nan", "inf", "-inf", "0"])
+def test_a_fuse_that_could_never_trip_or_always_trips_is_refused(value: str) -> None:
+    # nan and inf would silently disable the fuse (no comparison is True); 0 and -inf are not
+    # budgets. The parser refuses them for real runs and dry runs alike.
+    with pytest.raises(SystemExit):
+        parse_args([*REAL_RUN, "--max-cost-usd", value])
+    with pytest.raises(SystemExit):
+        parse_args([*REAL_RUN, "--dry-run", "--max-cost-usd", value])
+
+
+def test_a_finite_positive_fuse_is_accepted() -> None:
+    assert parse_args([*REAL_RUN, "--max-cost-usd", "0.40"]).max_cost_usd == pytest.approx(0.40)
+
+
+def test_a_real_run_needs_a_fuse() -> None:
+    with pytest.raises(SystemExit):
+        parse_args(REAL_RUN)
+
+
+def test_a_dry_run_without_a_fuse_serialises_as_strict_json() -> None:
+    args = parse_args([*REAL_RUN, "--dry-run"])
+    meta = RunMeta(
+        dry_run=True,
+        split="validation",
+        classifier_model_id="intent-classifier/v1",
+        tau=0.861,
+        top_k=5,
+        verifier="FakeVerifier",
+        llm_model_id="fake:dry-run",
+        prompt_id="intent_verifier/v1",
+        descriptions_version=3,
+        concurrency=4,
+        max_cost_usd=args.max_cost_usd,
+        git_commit="0" * 40,
+        started_at="2026-01-01T00:00:00+00:00",
+    )
+
+    dumped = json.dumps(meta.model_dump(), allow_nan=False)  # raises on inf or nan
+
+    assert json.loads(dumped)["max_cost_usd"] is None
+
+
+async def test_no_fuse_runs_every_case() -> None:
+    verifier = CostlyVerifier(cost=1.0)
+    cases = _cases([("a", "a")] * 5)
+
+    run = await run_cases(
+        cases,
+        verifier,
+        concurrency=2,
+        max_cost_usd=None,
+        spent_usd=lambda: verifier.spent,
+        seed_call_usd=0.003,
+    )
+
+    assert not run.fuse_tripped
+    assert len(run.records) == 5
