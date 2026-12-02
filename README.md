@@ -80,7 +80,7 @@ Longer reasoning is in the [architecture notes](docs/ARCHITECTURE.md) and the de
 | Calibration error (ECE) | **0.017** | Same test set |
 | Intent latency, 3 customer turns, p95 | **34 ms** CPU, **9 ms** GPU | 500 samples, RTX 5060 Laptop |
 | Speech-to-text, processing time / audio length | **0.20** CPU, **0.04** GPU | Warm start, one 10-second clip |
-| Test suite | **493** unit tests passing in CI | Plus integration tests with real models |
+| Test suite | **614** unit tests passing in CI | Plus integration tests with real models |
 
 Intent figures use single utterances from a public dataset, so expect real conversations to be harder. A golden set of synthetic conversations with known labels is being built to measure that.
 
@@ -90,7 +90,7 @@ Intent figures use single utterances from a public dataset, so expect real conve
 
 **Not finished yet:**
 
-- The language-model verifier for low-confidence intents. The routing exists, but for now it keeps the classifier's answer, so there is no hybrid result to report yet.
+- The language-model verifier for low-confidence intents. It is built and runs behind `INTENT_VERIFIER_ENABLED`, but it is off: it failed its [pre-registered evaluation](training/intent/reports/verifier-gate.md), fixing 21 low-confidence cases and breaking 38 on Banking77 validation.
 - The golden set and evaluation in CI.
 - Storing results in Postgres. Today the API returns them and keeps nothing.
 - Fetching call recordings from Twilio. Transcription works on audio files, but the recording webhook returns 503.
@@ -130,12 +130,6 @@ curl -s -H 'Content-Type: application/json' \
 ```
 
 Each request costs about $0.002 in API usage. Explore the API at <http://localhost:8000/docs>, traces at <http://localhost:6006> and dashboards at <http://localhost:3000> (`admin` / `admin`).
-
-## How it was built
-
-I worked as the technical lead of a small team of coding agents. Claude Code and Devin wrote most of the implementation on separate branches, against frozen contracts and written task briefs. I wrote parts of the pipeline myself. Cursor reviewed the pull requests independently, and I reviewed and merged every one.
-
-Tests were checked by deliberately breaking the code and confirming that they fail. Large changes were split into stacked pull requests: [#27 to #30](https://github.com/anderescaray/conversation-intelligence-engine/pull/27) for the API and [#36 to #40](https://github.com/anderescaray/conversation-intelligence-engine/pull/36) for the pipeline. [#45](https://github.com/anderescaray/conversation-intelligence-engine/pull/45) is a good example of a complete change, from a warning noticed during a demo to the reviewed fix. The working method is in [WORKFLOW.md](docs/WORKFLOW.md) and the engineering log in [LOG.md](docs/LOG.md).
 
 ## License
 
