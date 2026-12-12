@@ -11,13 +11,30 @@ from starlette.types import Message
 # pin the worker's memory or CPU in JSON parsing. Audio travels by spool path, not in the body.
 MAX_CONVERSATION_BYTES = 1024 * 1024
 BODY_TOO_LARGE = "Request body too large."
+INVALID_CONTENT_LENGTH = "Invalid Content-Length header."
 
 
 async def read_capped_body(request: Request, limit: int) -> bytes:
-    """Read the body, failing with 413 as soon as it exceeds `limit` (declared or streamed)."""
-    declared = request.headers.get("content-length", "")
-    if declared.isdigit() and int(declared) > limit:
-        raise HTTPException(413, BODY_TOO_LARGE)
+    """Read the body, failing with 413 as soon as it exceeds `limit` (declared or streamed).
+
+    A declared Content-Length must be a single header of ASCII digits only: Starlette decodes
+    headers as latin-1, so `str.isdigit()` alone would accept `"²"`, which `int()` then refuses
+    (a 500).
+    """
+    # More than one entry is ambiguous (h11 merges or refuses them before the app; other servers
+    # or direct ASGI callers may not), so only a single header is trusted.
+    values = request.headers.getlist("content-length")
+    if len(values) > 1:
+        raise HTTPException(400, INVALID_CONTENT_LENGTH)
+    if values:
+        declared = values[0]
+        if not (declared.isascii() and declared.isdigit()):
+            raise HTTPException(400, INVALID_CONTENT_LENGTH)
+        # int() refuses strings longer than sys.get_int_max_str_digits(); a value with more
+        # significant digits than the limit is over it, so compare lengths before converting.
+        digits = declared.lstrip("0")
+        if len(digits) > len(str(limit)) or int(digits or "0") > limit:
+            raise HTTPException(413, BODY_TOO_LARGE)
     body = bytearray()
     async for chunk in request.stream():
         body += chunk
