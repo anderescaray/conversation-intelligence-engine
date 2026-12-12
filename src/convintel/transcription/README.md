@@ -68,8 +68,10 @@ uv run --group ml hf download Systran/faster-whisper-small config.json model.bin
   `TranscriptionError("ASR model small (<repo>@<commit>) is missing or incomplete in the local
   Hugging Face cache; provision it with: <command>")`, with no chained cause. A size without
   a pin is refused; `main` is never resolved.
-- `model_path` overrides the cache: it is loaded as given, and its revision is **not**
-  verified. Fill it with the same pinned command plus `--local-dir <dir>`. `model.bin`,
+- `model_path` overrides the cache, for example with a mounted volume. It is loaded as given;
+  its revision is **not** verified at runtime, and its contents are the operator's
+  responsibility. Verifying them belongs to image build time (T13). Fill it with the same
+  pinned command plus `--local-dir <dir>`. `model.bin`,
   `config.json`, `tokenizer.json` and `vocabulary.json` or `vocabulary.txt` must be present.
   Without the tokenizer, faster-whisper would try to download one even with
   `local_files_only=True`. In production, mount the cache or directory read-only.
