@@ -7,6 +7,7 @@ import wave
 from collections.abc import Iterator
 from pathlib import Path
 from types import SimpleNamespace
+from typing import get_args
 from unittest.mock import Mock
 
 import numpy as np
@@ -278,14 +279,20 @@ def test_readme_documents_the_provisioning_command() -> None:
     assert implementation.provision_command("small") in lines
 
 
-async def test_unpinned_size_never_resolves_main(
-    audio: Path, model_path: Path, backend: Mock, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    resolver = use_cache(monkeypatch, found=model_path)
+@pytest.mark.parametrize("size", ["tiny", "base", "medium", "large-v3", ""])
+def test_unpinned_size_fails_at_construction(size: str) -> None:
+    with pytest.raises(ValidationError):
+        WhisperSettings.model_validate({"model_size": size})
+
+
+def test_accepted_sizes_are_exactly_the_pinned_ones() -> None:
+    annotation = WhisperSettings.model_fields["model_size"].annotation
+    assert set(get_args(annotation)) == set(implementation.PINNED_MODELS)
+
+
+def test_unpinned_size_has_no_provisioning_command() -> None:
     with pytest.raises(TranscriptionError, match="No pinned revision for ASR model size 'tiny'"):
-        await WhisperTranscriber(WhisperSettings(model_size="tiny")).transcribe(str(audio), "x")
-    resolver.assert_not_called()
-    backend.assert_not_called()
+        implementation.provision_command("tiny")
 
 
 async def test_missing_cache_is_actionable(

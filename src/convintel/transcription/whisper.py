@@ -79,7 +79,7 @@ PINNED_MODELS: Mapping[str, PinnedModel] = {
         files=("config.json", "model.bin", "tokenizer.json", "vocabulary.txt"),
     ),
 }
-"""Model sizes loadable from the HF cache. Other sizes need an explicit `model_path`."""
+"""Model sizes loadable from the HF cache; `WhisperSettings.model_size` accepts only these."""
 
 
 def provision_command(model_size: str, cache_dir: Path | None = None) -> str:
@@ -107,7 +107,8 @@ def _pinned(model_size: str) -> PinnedModel:
 class WhisperSettings(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    model_size: Literal["tiny", "base", "small", "medium", "large-v3"] = "small"
+    # Only sizes with a pin in PINNED_MODELS; a unit test keeps the two in sync.
+    model_size: Literal["small"] = "small"
     model_path: Path | None = None
     cache_dir: Path | None = None
     device: Literal["cpu", "cuda"] = "cpu"

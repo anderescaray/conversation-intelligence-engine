@@ -30,9 +30,10 @@ conversation = await transcriber.transcribe("/srv/audio/call.wav", "call-001")
 ```
 
 Defaults: `small`, CPU `int8`, four threads, auto-detected language. Options: `model_size`
-(`tiny`, `base`, `small`, `medium`, `large-v3`), `model_path`, `cache_dir`, `device`,
-`cpu_threads`, `language`, `stereo_speakers`. Only `small` has a pinned revision
-(`PINNED_MODELS`); any other size needs an explicit `model_path`. The weights must match `model_size`.
+(`small`), `model_path`, `cache_dir`, `device`,
+`cpu_threads`, `language`, `stereo_speakers`. `model_size` accepts only sizes with a pinned
+revision in `PINNED_MODELS`, today only `small`; any other value fails when `WhisperSettings` is
+constructed. The weights must match `model_size`.
 No global settings or environment variables were added. Follow-up T12:
 **wire WhisperSettings to env** when building the application endpoint/composition.
 
