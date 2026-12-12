@@ -1,0 +1,12 @@
+{
+  "gate_spent_usd": 0.972926,
+  "remaining_usd": 3.527074,
+  "observed_judge_usd_per_control": 0.0162196,
+  "generation_usd_per_attempt_estimate": 0.006786405303030303,
+  "estimated_attempts": 25,
+  "estimate_usd": 0.5751501325757576,
+  "max_cost_usd": 0.65,
+  "overshoot_reserve_usd": 0.2,
+  "basis": "Higher of the two new gate costs per control; full-v3.2 observed generation per attempt plus $0.0025 for the longer guide. 25 attempts for ten difficult slots.",
+  "decision": "proceed"
+}

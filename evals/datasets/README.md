@@ -1006,3 +1006,42 @@ Pilot admissions will be reused when filling the 65 gaps, then merged with the 8
 candidates into a new folder. No new data is human-approved. Generation console output now
 omits masked conversation turns; rejected masked text remains in the existing artifact schema
 for audit, not console logs. No new paid run has occurred at registration time.
+
+### Gate v4 results (2026-12-12)
+
+Both Sonnet 5.5 runs passed **30/30**, matching the preregistered prediction and satisfying the
+fixed all-controls criterion. Each of the five fields was correct on all 30 controls in both runs,
+with no evidence or parsing errors. Reports are in
+`data/synthetic/judge-checks/gate-v4-2026-12-12/`.
+
+| Run | Prediction | Result | Estimate (USD) | Actual (USD) | Seconds |
+| --- | --- | --- | ---: | ---: | ---: |
+| Gate 1 | 30/30 | 30/30 | 0.517125 | 0.486588 | 63.4 |
+| Gate 2 | 30/30 | 30/30 | 0.535247 | 0.486338 | 61.2 |
+
+Gate total: **$0.972926**; daily budget remaining before the pilot: **$3.527074**.
+The integration warned about Sonnet's forced-tool-call support, but both runs returned valid
+structured observations. No call-path, prompt or control adjustments were made after either run.
+Model revision remains `unresolved`; the stored model ID is an alias, not a pinned snapshot.
+The updated pilot estimate is $0.575150 for 25 attempts, using the higher new gate cost per control
+plus historical generation cost and a longer-guide allowance. Its invocation cap is $0.65;
+this is below the available budget with an additional $0.20 attempt-overshoot reserve.
+
+### Stratified pilot results (2026-12-12)
+
+The pilot **passes: 9/10 admitted**, above the fixed minimum of 8/10 and the prediction of 8/10.
+It used 20 attempts, cost **$0.434794** (estimate $0.575150, cap $0.65), and did not hit its cap.
+Artifacts: `data/synthetic/candidates/pilot-v3.5-2026-12-12/`. The command's nonzero exit
+indicates one unfilled slot; the preregistered pilot criterion is nevertheless satisfied.
+Index 62 (`change_pin`, voice, unresolved, neutral-to-positive) failed on resolution in all
+three attempts and was stopped by the existing systematic-failure rule. Index 136 passed,
+contrary to its predicted failure; the other nine admission/failure predictions were correct.
+No rerolls occurred. These are nine new candidates, not human approvals.
+
+The remaining **55 previously unattempted gaps** will run separately and reuse the nine pilot
+admissions. Index 62's exhausted attempt budget will not be reset to conceal its failure.
+Thus all 65 gaps receive the standard regeneration opportunity, but the result may still be
+incomplete. The next-run estimate is **$2.630504**, scaling pilot cost per slot to 55 slots with
+10% allowance; prediction is 50/55 admitted (not an extra acceptance criterion). Available
+budget is **$3.092280**; invocation cap $2.85 leaves $0.242280 for attempt overshoot. The exact
+indices and estimate are in `gate-v4-2026-12-12/regeneration-estimate.json` alongside gate reports.

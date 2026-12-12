@@ -1,0 +1,7 @@
+{
+  "basis": "data/synthetic/judge-checks/gate-v4-2026-12-12/sonnet-run1.json",
+  "observed_usd": 0.486588,
+  "estimate_usd": 0.5352468,
+  "remaining_usd": 4.013412,
+  "decision": "proceed; estimate below remaining budget"
+}
