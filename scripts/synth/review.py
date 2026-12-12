@@ -9,7 +9,16 @@ from convintel.errors import ConvIntelError
 from convintel.telemetry import traced
 
 from .judge import reviewable
-from .schema import LABELS, VERSION, Annotation, Record, ReviewEvent, Sample, targets_of
+from .schema import (
+    LABELS,
+    VERSION,
+    Annotation,
+    ReviewEvent,
+    Sample,
+    TimedRecord,
+    targets_of,
+    utc_now,
+)
 from .storage import (
     append_jsonl,
     digest,
@@ -23,7 +32,7 @@ from .taxonomy import INTENTS
 from .validation import ensure_unique, validate_sample
 
 
-class GoldenManifest(Record):
+class GoldenManifest(TimedRecord):
     version: str = "golden-v1"
     size: int
     conversations_sha256: str
@@ -154,6 +163,7 @@ def review_batch(
 
 
 def export_golden(samples: list[Sample], ledger: Path, destination: Path) -> GoldenManifest:
+    started_at = utc_now()
     events = read_jsonl(ledger, ReviewEvent)
     selected: list[Sample] = []
     approvals: list[ReviewEvent] = []
@@ -186,13 +196,14 @@ def export_golden(samples: list[Sample], ledger: Path, destination: Path) -> Gol
     )
     write_jsonl(destination / "review.jsonl", approvals)
     result = GoldenManifest(
+        started_at=started_at,
         size=len(selected),
         conversations_sha256=file_hash(destination / "conversations.jsonl"),
         labels_sha256=file_hash(destination / "labels.jsonl"),
         review_sha256=file_hash(destination / "review.jsonl"),
         by_intent=dict(counts),
         by_channel=dict(channels),
-    )
+    ).completed()
     write_json(destination / "manifest.json", result)
     return result
 

@@ -17,7 +17,7 @@ from pathlib import Path
 from convintel.contracts import Speaker
 from convintel.errors import ConvIntelError
 
-from .schema import LABELS, Annotation, Label, Record, Sample
+from .schema import LABELS, Annotation, Label, Record, Sample, TimedRecord, utc_now
 from .storage import load_samples, write_json
 from .taxonomy import DESCRIPTIONS
 
@@ -93,7 +93,7 @@ class FlipPrediction(Record):
     fields: tuple[Label, ...]
 
 
-class PredictionReport(Record):
+class PredictionReport(TimedRecord):
     source: str
     total: int
     candidates_with_any_flip: int
@@ -157,17 +157,19 @@ def predict(sample: Sample) -> FlipPrediction:
 
 
 def predict_source(source: Path, output: Path) -> PredictionReport:
+    started_at = utc_now()
     if output.exists():
         raise ConvIntelError("Output exists; predictions are recorded once, before re-judging")
     predictions = [predict(sample) for sample in load_samples(source)]
     report = PredictionReport(
+        started_at=started_at,
         source=str(source),
         total=len(predictions),
         candidates_with_any_flip=sum(bool(p.fields) for p in predictions),
         predicted_by_field={label: sum(label in p.fields for p in predictions) for label in LABELS},
         intent_description_changed=sum("intent" in p.fields for p in predictions),
         predictions=predictions,
-    )
+    ).completed()
     output.parent.mkdir(parents=True, exist_ok=True)
     write_json(output, report)
     return report

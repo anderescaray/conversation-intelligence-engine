@@ -13,13 +13,13 @@ from convintel.errors import ConvIntelError
 
 from .judge import reviewable
 from .scenarios import scenarios
-from .schema import Annotation, Record, Sample, ScenarioV3
+from .schema import Annotation, Sample, ScenarioV3, TimedRecord, utc_now
 from .storage import load_samples, write_json, write_jsonl
 from .taxonomy import INTENTS
 from .validation import ensure_unique, validate_sample
 
 
-class MergeReport(Record):
+class MergeReport(TimedRecord):
     sources: dict[str, int]
     size: int
     target: int
@@ -36,6 +36,7 @@ class MergeReport(Record):
 
 
 def merge(sources: list[Path], output: Path, *, seed: int = 42) -> MergeReport:
+    started_at = utc_now()
     if output.exists():
         raise ConvIntelError("Output exists; merged candidate sets are immutable")
     merged: dict[str, Sample] = {}
@@ -64,6 +65,7 @@ def merge(sources: list[Path], output: Path, *, seed: int = 42) -> MergeReport:
     write_jsonl(output / "conversations.jsonl", (s.conversation for s in ordered))
     write_jsonl(output / "labels.jsonl", (s.labels for s in ordered))
     result = MergeReport(
+        started_at=started_at,
         sources=counts,
         size=len(ordered),
         target=len(plan),
@@ -89,7 +91,7 @@ def merge(sources: list[Path], output: Path, *, seed: int = 42) -> MergeReport:
             )
         ),
         intent_counts=dict(sorted(intents.items())),
-    )
+    ).completed()
     write_json(output / "report.json", result)
     return result
 

@@ -10,6 +10,7 @@ import argparse
 import asyncio
 import os
 import time
+from datetime import datetime
 from pathlib import Path
 
 from pydantic import Field, model_validator
@@ -34,7 +35,9 @@ from .schema import (
     Label,
     LabelTargets,
     Record,
+    TimedRecord,
     compare,
+    utc_now,
 )
 from .storage import digest, file_hash, read_jsonl, write_json
 from .taxonomy import INTENTS
@@ -66,7 +69,7 @@ class Control(Record):
         return self
 
 
-class ControlResult(Record):
+class ControlResult(TimedRecord):
     id: str
     broken: Label | None
     flagged: tuple[Label, ...]
@@ -81,7 +84,7 @@ class ControlResult(Record):
     cost_usd: float | None
 
 
-class GateReport(Record):
+class GateReport(TimedRecord):
     generator_version: str = VERSION
     judge_model_id: str
     judge_model_revision: str
@@ -138,7 +141,9 @@ def summarise(
     prompt_sha256: str,
     controls_sha256: str,
     elapsed_s: float,
+    started_at: datetime | None = None,
 ) -> GateReport:
+    started_at = started_at or utc_now()
     total = len(results)
     correct = {
         label: sum(r.observation is not None and label not in r.wrong_fields for r in results)
@@ -146,6 +151,7 @@ def summarise(
     }
     passed = sum(result.ok for result in results)
     return GateReport(
+        started_at=started_at,
         judge_model_id=judge_model_id,
         judge_model_revision=judge_model_revision,
         judge_temperature=judge_temperature,
@@ -163,12 +169,13 @@ def summarise(
         if any(r.cost_usd is None for r in results)
         else sum(r.cost_usd or 0 for r in results),
         results=results,
-    )
+    ).completed()
 
 
 async def run_gate(
     client: LLMClient, controls_path: Path, *, model_revision: str = "unresolved"
 ) -> GateReport:
+    started_at = utc_now()
     prompt = await asyncio.to_thread(load_prompt, "synthetic_judge", JUDGE_PROMPT_VERSION)
     controls = await asyncio.to_thread(load_controls, controls_path)
     results: list[ControlResult] = []
@@ -176,12 +183,14 @@ async def run_gate(
     with traced("synthetic.judge_check", version=VERSION) as span:
         span.set_attribute("model.id", client.model_id)
         for control in controls:
+            control_started_at = utc_now()
             try:
                 response = await observe(client, prompt, control.turns, conversation_id=control.id)
             except LLMError as exc:
                 # A judge that cannot answer a control fails it; the gate never retries silently.
                 results.append(
                     ControlResult(
+                        started_at=control_started_at,
                         id=control.id,
                         broken=control.broken,
                         flagged=(),
@@ -194,12 +203,14 @@ async def run_gate(
                         input_tokens=0,
                         output_tokens=0,
                         cost_usd=None if not client.model_id.startswith("ollama:") else 0,
-                    )
+                    ).completed()
                 )
                 continue
             results.append(
                 check_control(control, response.output).model_copy(
                     update={
+                        "started_at": control_started_at,
+                        "finished_at": utc_now(),
                         "latency_ms": response.latency_ms,
                         "input_tokens": response.input_tokens,
                         "output_tokens": response.output_tokens,
@@ -209,6 +220,7 @@ async def run_gate(
             )
         report = summarise(
             results,
+            started_at=started_at,
             judge_model_id=client.model_id,
             judge_model_revision=model_revision,
             judge_temperature=sent_temperature(client, prompt),

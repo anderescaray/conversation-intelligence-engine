@@ -68,7 +68,8 @@ async def test_structured_generation_and_safe_telemetry(
     again = await generate_run(
         directory, client, settings, seed=42, n=1, model_revision="test", resume=True
     )
-    assert again == result
+    assert again.finished_at is not None and result.finished_at is not None
+    assert again.model_dump(exclude={"finished_at"}) == result.model_dump(exclude={"finished_at"})
     assert len(model.calls) == 2
     with pytest.raises(ConvIntelError, match="differs"):
         await generate_run(

@@ -6,6 +6,7 @@ from pydantic import BaseModel
 
 from convintel.contracts import Conversation
 
+from .schema import TimedRecord, utc_now
 from .storage import file_hash, read_jsonl, write_json
 from .taxonomy import DESCRIPTIONS, INTENT_DESCRIPTIONS_V3
 from .validation import text_key
@@ -16,7 +17,7 @@ class Match(BaseModel):
     turn_index: int
 
 
-class Audit(BaseModel):
+class Audit(TimedRecord):
     reference_sha256: str
     reference_rows: int
     conversation_count: int
@@ -33,7 +34,7 @@ def exact_test_matches(conversations: list[Conversation], utterances: list[str])
     ]
 
 
-class DescriptionAudit(BaseModel):
+class DescriptionAudit(TimedRecord):
     reference_sha256: str
     reference_rows: int
     taxonomy_version: int
@@ -87,6 +88,7 @@ def read_reference(path: Path) -> list[str]:
 
 
 def main() -> int:
+    started_at = utc_now()
     parser = argparse.ArgumentParser(
         description="Offline holdout audit, never imported by generation"
     )
@@ -108,6 +110,7 @@ def main() -> int:
         descriptions = {**DESCRIPTIONS, 3: INTENT_DESCRIPTIONS_V3}[args.taxonomy_version]
         containing, sharing = description_overlaps(descriptions, reference)
         report = DescriptionAudit(
+            started_at=started_at,
             reference_sha256=file_hash(args.descriptions_against),
             reference_rows=len(reference),
             taxonomy_version=args.taxonomy_version,
@@ -115,7 +118,7 @@ def main() -> int:
             ngram=6,
             containing_an_utterance=containing,
             sharing_ngrams=sharing,
-        )
+        ).completed()
         write_json(args.output, report)
         print(report.model_dump_json(indent=2))
         return int(bool(containing or sharing))
@@ -127,11 +130,12 @@ def main() -> int:
     if not utterances or not conversations:
         parser.error("Audit inputs must not be empty")
     result = Audit(
+        started_at=started_at,
         reference_sha256=file_hash(args.banking77_test_csv),
         reference_rows=len(utterances),
         conversation_count=len(conversations),
         matches=exact_test_matches(conversations, utterances),
-    )
+    ).completed()
     write_json(args.output, result)
     print(result.model_dump_json(indent=2))
     return int(bool(result.matches))

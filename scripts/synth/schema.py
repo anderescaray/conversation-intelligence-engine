@@ -1,7 +1,17 @@
-from datetime import datetime
-from typing import Annotated, Literal
+from datetime import UTC, datetime
+from typing import Annotated, Any, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, create_model, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SerializerFunctionWrapHandler,
+    StrictBool,
+    create_model,
+    field_validator,
+    model_serializer,
+    model_validator,
+)
 
 from convintel.contracts import Conversation, PIIEntity, Sentiment
 
@@ -24,6 +34,53 @@ EntityType = Literal[
 
 class Record(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+def utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+TIMING_FIELDS = {"started_at", "finished_at"}
+
+
+class TimedRecord(Record):
+    """Legacy records stay undated; new executions explicitly supply real UTC bounds.
+
+    Omitting both absent fields on serialization preserves historical hashes. An active run
+    has a start and a null finish; an interruption must never look like a completed run.
+    """
+
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+
+    @field_validator("started_at", "finished_at")
+    @classmethod
+    def utc_timestamp(cls, value: datetime | None) -> datetime | None:
+        if value is not None:
+            if value.utcoffset() is None:
+                raise ValueError("Execution timestamps must be timezone-aware")
+            return value.astimezone(UTC)
+        return None
+
+    @model_validator(mode="after")
+    def finish_requires_start(self) -> "TimedRecord":
+        if self.finished_at is not None and self.started_at is None:
+            raise ValueError("Execution finish requires its start")
+        return self
+
+    def completed(self) -> Self:
+        """Capture the finish after report calculations, immediately before persistence."""
+        if self.started_at is None:
+            raise ValueError("Cannot complete an execution without its start")
+        return self.model_copy(update={"finished_at": utc_now()})
+
+    @model_serializer(mode="wrap")
+    def preserve_legacy_timing(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        data = handler(self)
+        if self.started_at is None and self.finished_at is None:
+            for field in TIMING_FIELDS:
+                data.pop(field, None)
+        return data
 
 
 class Slot(Record):
@@ -495,7 +552,7 @@ def add_usage(*parts: PhaseUsage) -> PhaseUsage:
     )
 
 
-class Attempt(Record):
+class Attempt(TimedRecord):
     id: str
     attempt: int
     accepted: bool
@@ -514,7 +571,7 @@ class Attempt(Record):
     judge_usage: PhaseUsage | None = None
 
 
-class RunSpec(Record):
+class RunSpec(TimedRecord):
     seed: int
     generator_version: str = VERSION
     model_id: str
@@ -539,7 +596,7 @@ class StratumStats(Record):
     exhausted: int
 
 
-class Report(Record):
+class Report(TimedRecord):
     model_id: str | None = None
     judge_model_id: str | None = None
     target: int

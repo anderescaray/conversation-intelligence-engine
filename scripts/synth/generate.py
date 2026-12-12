@@ -29,6 +29,7 @@ from .pii import insert_pii
 from .review import decision
 from .scenarios import MAX_REROLLS, reroll, scenarios
 from .schema import (
+    TIMING_FIELDS,
     VERSION,
     Annotation,
     Attempt,
@@ -47,6 +48,7 @@ from .schema import (
     add_usage,
     skeleton,
     skeleton_draft_schema,
+    utc_now,
 )
 from .storage import (
     append_jsonl,
@@ -316,6 +318,7 @@ def report(
     exhausted: set[str] | None = None,
     expected: Sequence[int] | None = None,
 ) -> Report:
+    started_at = run.started_at if run and run.started_at else utc_now()
     exhausted = exhausted or set()
     accepted = [a for a in attempts if a.accepted]
     rejected = [a for a in attempts if not a.accepted]
@@ -331,6 +334,7 @@ def report(
     totals = {phase: add_usage(*parts) for phase, parts in phases.items() if parts}
     scenarios_seen = len({a.id for a in attempts})
     return Report(
+        started_at=started_at,
         model_id=run.model_id if run else None,
         judge_model_id=run.judge_model_id if run else None,
         target=target,
@@ -390,27 +394,35 @@ def report(
             attribute: dict(Counter(str(getattr(s.labels.scenario, attribute, 0)) for s in samples))
             for attribute in ("persona", "verbosity", "noise", "customer_turns", "reroll")
         },
-    )
+    ).completed()
 
 
-def prepare_run(directory: Path, run: RunSpec, resume: bool) -> tuple[list[Sample], list[Attempt]]:
+def prepare_run(
+    directory: Path, run: RunSpec, resume: bool
+) -> tuple[RunSpec, list[Sample], list[Attempt]]:
     path = directory / "run.json"
     if directory.exists():
         if not resume or not path.is_file():
             raise ConvIntelError("Output exists; use --resume only for a matching generator run")
         try:
-            matching = RunSpec.model_validate_json(path.read_text()) == run
+            recorded = RunSpec.model_validate_json(path.read_text())
+            matching = recorded.model_dump(exclude=TIMING_FIELDS) == run.model_dump(
+                exclude=TIMING_FIELDS
+            )
+            run = run.model_copy(update={"started_at": recorded.started_at or run.started_at})
         except ValidationError:
             matching = False
         if not matching:
             raise ConvIntelError("Resume configuration differs from the recorded run")
     else:
         directory.mkdir(parents=True)
-        write_json(path, run)
     samples = load_samples(directory)
     if any(not reviewable(s) for s in samples):
         raise ConvIntelError("Current runs may contain only judge-passed, unchanged candidates")
-    return samples, read_jsonl(directory / "attempts.jsonl", Attempt)
+    attempts = read_jsonl(directory / "attempts.jsonl", Attempt)
+    run = run.model_copy(update={"started_at": run.started_at or utc_now(), "finished_at": None})
+    write_json(path, run)
+    return run, samples, attempts
 
 
 def save_exports(directory: Path, samples: list[Sample], result: Report) -> None:
@@ -431,6 +443,7 @@ async def run_attempt(
     previous: Sequence[Sample],
 ) -> tuple[Attempt, Sample | None]:
     """One generation+judge attempt under the slot deadline, with its full accounting."""
+    started_at = utc_now()
     model_ids = {client.model_id, judge_client.model_id}
     before = {model: usage(model) for model in model_ids}
     start = time.perf_counter()
@@ -473,6 +486,7 @@ async def run_attempt(
         not m.startswith("ollama:") for m in model_ids
     )
     record = Attempt(
+        started_at=started_at,
         id=scenario.id,
         attempt=number,
         accepted=candidate is not None,
@@ -496,7 +510,7 @@ async def run_attempt(
         cost_usd=None
         if incomplete_paid or any(c is None for c in costs)
         else sum(c or 0 for c in costs),
-    )
+    ).completed()
     return record, candidate
 
 
@@ -522,6 +536,7 @@ async def generate_run(
     indices: Sequence[int] | None = None,
     dedup_against: Sequence[Sample] = (),
 ) -> Report:
+    started_at = utc_now()
     if max_cost_usd is not None and max_cost_usd <= 0:
         raise ConvIntelError("--max-cost-usd must be positive")
     if not 1 <= n <= 150 or max_attempts < 1 or seed < 0 or not 0 < sample_timeout_s <= 120:
@@ -534,6 +549,7 @@ async def generate_run(
         asyncio.to_thread(load_prompt, "synthetic_judge", JUDGE_PROMPT_VERSION),
     )
     run = RunSpec(
+        started_at=started_at,
         seed=seed,
         model_id=client.model_id,
         model_revision=model_revision,
@@ -549,7 +565,7 @@ async def generate_run(
         max_rerolls=max_rerolls,
         indices=sorted(set(indices)) if indices is not None else None,
     )
-    samples, attempts = await asyncio.to_thread(prepare_run, directory, run, resume)
+    run, samples, attempts = await asyncio.to_thread(prepare_run, directory, run, resume)
     if any(sample.labels.scenario.index >= n for sample in samples):
         raise ConvIntelError("Cannot shrink an existing run")
     events = await asyncio.to_thread(
@@ -650,6 +666,11 @@ async def generate_run(
         }
     )
     await asyncio.to_thread(save_exports, directory, samples, result)
+    await asyncio.to_thread(
+        write_json,
+        directory / "run.json",
+        run.model_copy(update={"finished_at": result.finished_at}),
+    )
     return result
 
 

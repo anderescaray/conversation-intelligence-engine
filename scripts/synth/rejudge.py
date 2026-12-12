@@ -28,13 +28,23 @@ from .judge import (
     judge_sample,
     sent_temperature,
 )
-from .schema import VERSION, Annotation, JudgeRecord, Record, RunSpec, Sample, ScenarioV3
+from .schema import (
+    TIMING_FIELDS,
+    VERSION,
+    Annotation,
+    JudgeRecord,
+    RunSpec,
+    Sample,
+    ScenarioV3,
+    TimedRecord,
+    utc_now,
+)
 from .storage import append_jsonl, digest, load_samples, read_jsonl, write_json, write_jsonl
 from .taxonomy import DESCRIPTIONS
 from .validation import Rejected
 
 
-class RejudgeRun(Record):
+class RejudgeRun(TimedRecord):
     source: str
     source_run_sha256: str
     tool_version: str = VERSION
@@ -45,7 +55,7 @@ class RejudgeRun(Record):
     taxonomy_version: int
 
 
-class RejudgeRecord(Record):
+class RejudgeRecord(TimedRecord):
     id: str
     index: int
     kept: bool
@@ -59,7 +69,7 @@ class RejudgeRecord(Record):
     cost_usd: float | None
 
 
-class RejudgeReport(Record):
+class RejudgeReport(TimedRecord):
     source: str
     judge_model_id: str
     judge_prompt_version: str
@@ -99,14 +109,20 @@ def retaxonomised(sample: Sample) -> Sample:
     )
 
 
-def prepare_output(output: Path, spec: RejudgeRun, resume: bool) -> None:
+def prepare_output(output: Path, spec: RejudgeRun, resume: bool) -> RejudgeRun:
     if output.exists():
         recorded = output / "run.json"
-        if not resume or RejudgeRun.model_validate_json(recorded.read_text()) != spec:
+        if not resume or not recorded.is_file():
             raise ConvIntelError("Output exists; use --resume only for the same re-judge run")
-        return
-    output.mkdir(parents=True)
+        previous = RejudgeRun.model_validate_json(recorded.read_text())
+        if previous.model_dump(exclude=TIMING_FIELDS) != spec.model_dump(exclude=TIMING_FIELDS):
+            raise ConvIntelError("Output exists; use --resume only for the same re-judge run")
+        spec = spec.model_copy(update={"started_at": previous.started_at or spec.started_at})
+    else:
+        output.mkdir(parents=True)
+    spec = spec.model_copy(update={"started_at": spec.started_at or utc_now(), "finished_at": None})
     write_json(output / "run.json", spec)
+    return spec
 
 
 async def rejudge(
@@ -118,6 +134,7 @@ async def rejudge(
     max_cost_usd: float | None = None,
     resume: bool = False,
 ) -> RejudgeReport:
+    started_at = utc_now()
     if max_cost_usd is not None and max_cost_usd <= 0:
         raise ConvIntelError("--max-cost-usd must be positive")
     prompt = await asyncio.to_thread(load_prompt, "synthetic_judge", JUDGE_PROMPT_VERSION)
@@ -125,6 +142,7 @@ async def rejudge(
         await asyncio.to_thread((source / "run.json").read_text)
     )
     spec = RejudgeRun(
+        started_at=started_at,
         source=str(source),
         source_run_sha256=digest(source_run),
         judge_model_id=client.model_id,
@@ -133,7 +151,7 @@ async def rejudge(
         judge_temperature=sent_temperature(client, prompt),
         taxonomy_version=JUDGE_TAXONOMY[JUDGE_PROMPT_VERSION],
     )
-    await asyncio.to_thread(prepare_output, output, spec, resume)
+    spec = await asyncio.to_thread(prepare_output, output, spec, resume)
     # judge_sample reads only the judge fields of the run specification.
     run = source_run.model_copy(
         update={
@@ -155,6 +173,7 @@ async def rejudge(
             if max_cost_usd is not None and (spent is None or spent >= max_cost_usd):
                 stopped = "max_cost"
                 break
+            attempt_started_at = utc_now()
             sample = retaxonomised(original)
             before = usage(client.model_id)
             start = time.perf_counter()
@@ -174,6 +193,7 @@ async def rejudge(
             if reason == "llm_error" and provider != "ollama":
                 cost = None
             record = RejudgeRecord(
+                started_at=attempt_started_at,
                 id=sample.conversation.id,
                 index=sample.labels.scenario.index,
                 kept=reason == "kept",
@@ -185,7 +205,7 @@ async def rejudge(
                 input_tokens=tokens_in,
                 output_tokens=tokens_out,
                 cost_usd=cost,
-            )
+            ).completed()
             spent = None if spent is None or cost is None else spent + cost
             await asyncio.to_thread(append_jsonl, output / "rejudge.jsonl", record)
             if record.kept and judge is not None:
@@ -203,6 +223,7 @@ async def rejudge(
     kept_samples = await asyncio.to_thread(load_samples, output)
     flipped = [record for record in records if not record.kept]
     result = RejudgeReport(
+        started_at=spec.started_at,
         source=str(source),
         judge_model_id=client.model_id,
         judge_prompt_version=prompt.id,
@@ -225,12 +246,17 @@ async def rejudge(
         if any(record.cost_usd is None for record in records)
         else sum(record.cost_usd or 0 for record in records),
         stopped_reason=stopped,
-    )
+    ).completed()
     await asyncio.to_thread(
         write_jsonl, output / "conversations.jsonl", (s.conversation for s in kept_samples)
     )
     await asyncio.to_thread(write_jsonl, output / "labels.jsonl", (s.labels for s in kept_samples))
     await asyncio.to_thread(write_json, output / "report.json", result)
+    await asyncio.to_thread(
+        write_json,
+        output / "run.json",
+        spec.model_copy(update={"finished_at": result.finished_at}),
+    )
     return result
 
 

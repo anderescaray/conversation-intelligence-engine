@@ -1295,3 +1295,25 @@ naturally worded dialogues**, including distinct dialogues for valid and broken 
 copying the taxonomy's exclusion clauses. Its criteria and predictions must be fixed before
 execution. No next-gate design or human decision on the failed scenario combinations is made
 here.
+
+#### UTC execution timestamps for future artifacts
+
+Future generation and rejudge `run.json`/`report.json` files, generation/rejudge attempt
+ledgers, gate reports (including individual control results), plan/prediction/audit/merge
+reports, and audio/golden export manifests record `started_at` and `finished_at` as UTC
+ISO 8601 strings ending in `Z`. They describe execution, not fictional conversation times.
+A run is saved with `finished_at: null` while active; an unexpected interruption does not
+invent a completion time. A normal checkpoint, including a cost-limited stop, records its
+finish alongside the existing stop reason.
+
+Resume comparisons exclude timing fields but still check configuration. Timestamped runs
+retain their first start and record the latest checkpoint finish; individual attempt records
+preserve each attempt's interval. UTC is wall-clock evidence and can reflect clock adjustments;
+existing monotonic elapsed measurements remain the duration source. Tests inject a controlled
+clock rather than assuming the system clock never steps backward.
+
+Legacy artifacts still load without timestamps and serialize without invented date fields,
+preserving their hashes. No historical artifacts were rewritten. If an undated legacy run is
+explicitly resumed in the future, its start denotes the first timestamped invocation, not an
+inferred original start; its older attempts remain undated. This does not backfill the missing
+wall-clock evidence for today's preregistration.

@@ -48,6 +48,10 @@ def test_only_matching_human_approvals_export(
         )
     output = tmp_path / "golden-v1"
     manifest = export_golden(samples, ledger, output)
+    assert manifest.started_at is not None and manifest.finished_at is not None
+    assert (
+        manifest.started_at.utcoffset() == manifest.finished_at.utcoffset() == UTC.utcoffset(None)
+    )
     assert manifest.size == 150
     assert len(read_jsonl(output / "conversations.jsonl", Conversation)) == 150
     assert all(row.status == "approved" for row in read_jsonl(output / "labels.jsonl", Annotation))

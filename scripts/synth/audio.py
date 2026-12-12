@@ -14,7 +14,7 @@ from convintel.contracts import Conversation, Speaker, Turn
 from convintel.errors import ConvIntelError
 from convintel.telemetry import traced
 
-from .schema import VERSION, Record
+from .schema import VERSION, TimedRecord, utc_now
 from .storage import file_hash, read_jsonl, write_json, write_jsonl
 from .voices import AGENT, CUSTOMER, Voice, provision, verify_voice
 
@@ -26,7 +26,7 @@ class Renderer(Protocol):
     def speak(self, text: str, speaker: Speaker) -> bytes: ...
 
 
-class AudioFile(Record):
+class AudioFile(TimedRecord):
     conversation_id: str
     filename: str
     sha256: str
@@ -35,7 +35,7 @@ class AudioFile(Record):
     render_s: float
 
 
-class AudioManifest(Record):
+class AudioManifest(TimedRecord):
     generator_version: str = VERSION
     source_sha256: str
     piper_version: str
@@ -102,6 +102,7 @@ def render_conversation(
     renderer: Renderer,
     path: Path,
 ) -> tuple[Conversation, AudioFile]:
+    started_at = utc_now()
     if conversation.channel != "voice" or not conversation.turns or path.exists():
         raise ConvIntelError("Audio requires a voice conversation and a new output file")
     if any(turn.speaker not in {Speaker.CUSTOMER, Speaker.AGENT} for turn in conversation.turns):
@@ -135,16 +136,18 @@ def render_conversation(
         update={"turns": tuple(turns), "audio_uri": str(path.resolve())}
     )
     return updated, AudioFile(
+        started_at=started_at,
         conversation_id=conversation.id,
         filename=path.name,
         sha256=file_hash(path),
         frames=cursor,
         duration_s=cursor / RATE,
         render_s=time.perf_counter() - start,
-    )
+    ).completed()
 
 
 def render_dataset(source: Path, destination: Path, voices: Path) -> AudioManifest:
+    started_at = utc_now()
     conversations = [c for c in read_jsonl(source, Conversation) if c.channel == "voice"]
     if not conversations or destination.exists():
         raise ConvIntelError("Need voice samples and a new output directory")
@@ -168,11 +171,12 @@ def render_dataset(source: Path, destination: Path, voices: Path) -> AudioManife
         files.append(audio_file)
     write_jsonl(destination / "conversations.jsonl", rendered)
     result = AudioManifest(
+        started_at=started_at,
         source_sha256=file_hash(source),
         piper_version=version("piper-tts"),
         files=files,
         conversations_sha256=file_hash(destination / "conversations.jsonl"),
-    )
+    ).completed()
     write_json(destination / "manifest.json", result)
     return result
 

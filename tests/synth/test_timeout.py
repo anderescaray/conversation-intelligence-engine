@@ -66,7 +66,11 @@ async def test_judge_timeout_skips_sample_and_resume_does_not_restart_budget(
         sample_timeout_s=0.3,
         resume=True,
     )
-    assert resumed == result and len(model.calls) == 1
+    assert resumed.finished_at is not None and result.finished_at is not None
+    assert (
+        resumed.model_dump(exclude={"finished_at"}) == result.model_dump(exclude={"finished_at"})
+        and len(model.calls) == 1
+    )
 
 
 async def test_validator_retries_share_one_sample_deadline(

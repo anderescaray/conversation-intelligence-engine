@@ -18,7 +18,7 @@ from .plausibility import (
     PlanVersion,
     allowed_pii,
 )
-from .schema import EntityType, Placement, Record, Scenario, ScenarioV3
+from .schema import EntityType, Placement, Scenario, ScenarioV3, TimedRecord, utc_now
 from .taxonomy import (
     DESCRIPTIONS,
     INTENT_DESCRIPTIONS_V1,
@@ -298,7 +298,7 @@ def reroll(scenario: ScenarioV3, attempt: int) -> ScenarioV3:
     )
 
 
-class PlanReport(Record):
+class PlanReport(TimedRecord):
     plan: str
     seed: int
     size: int
@@ -321,6 +321,8 @@ class PlanReport(Record):
 
 
 def plan_report(plan: tuple[ScenarioV3, ...]) -> PlanReport:
+    started_at = utc_now()
+
     def grouped(key: str, values: list[tuple[str, str]]) -> dict[str, dict[str, int]]:
         table: dict[str, Counter[str]] = {}
         for group, value in values:
@@ -329,6 +331,7 @@ def plan_report(plan: tuple[ScenarioV3, ...]) -> PlanReport:
 
     full = [(s, slot) for s in plan for slot in s.slots if slot.exposure == "full"]
     return PlanReport(
+        started_at=started_at,
         plan=plan[0].plan_prefix(),
         seed=plan[0].seed,
         size=len(plan),
@@ -360,7 +363,7 @@ def plan_report(plan: tuple[ScenarioV3, ...]) -> PlanReport:
             for s in plan
         ),
         customer_turns=dict(Counter(str(s.customer_turns) for s in plan)),
-    )
+    ).completed()
 
 
 def main() -> int:
