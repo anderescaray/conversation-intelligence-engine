@@ -89,6 +89,8 @@ authorization: then make the change in a separate commit and note it in the PR a
     run before it. Known exception: the transcriber still loads its model lazily on first use
     (tracked in #23). Do not add new lazy loading, and do not open spans or record
     latency/error metrics inside `run()`.
+12. **English only.** Everything in the repository (code, docs, data cards, commits, PRs,
+    issues, comments, reviews) is written in English.
 
 ## Code style
 

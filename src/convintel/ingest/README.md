@@ -1,61 +1,65 @@
-# Ingesta offline y webhooks Twilio
+# Offline ingest and Twilio webhooks
 
-Estas funciones devuelven los contratos congelados `Conversation`/`Turn`; no son endpoints
-HTTP ni realizan descargas. Requieren `twilio` (validación oficial local de firmas) y
-`opentelemetry-api` (trazas), incluidos en las dependencias base. `uv sync` basta para
-usar estos normalizadores y ejecutar sus pruebas; no se requiere el grupo `ml`.
+These functions return the frozen `Conversation`/`Turn` contracts; they are not HTTP
+endpoints and perform no downloads. They require `twilio` (official local signature
+validation) and `opentelemetry-api` (traces), included in the base dependencies.
+`uv sync` is enough to use these normalizers and run their tests; the `ml` group is not
+required.
 
 ## Chat JSON
 
-`normalize_chat(json_string)` acepta este esquema; los campos desconocidos se rechazan:
+`normalize_chat(json_string)` accepts this schema; unknown fields are rejected:
 
 ```json
 {
   "id": "synthetic-chat-001",
   "started_at": "2026-01-01T12:00:00Z",
-  "language": "es",
+  "language": "en",
   "messages": [
-    {"speaker": "customer", "text": "Necesito ayuda con el pedido de prueba."},
-    {"speaker": "agent", "text": "Reviso el pedido de prueba."}
+    {"speaker": "customer", "text": "I need help with the test order."},
+    {"speaker": "agent", "text": "I am checking the test order."}
   ],
   "metadata": {"source": "synthetic"}
 }
 ```
 
-`id`, `started_at` con zona horaria y al menos un mensaje son obligatorios. `language`
-es opcional (default `en`), al igual que `metadata` (`dict[str, str]`, default vacío).
-`speaker` admite `customer`, `agent`, `bot` y `unknown`; el texto debe ser no vacío.
-También se acepta un `ChatPayload` validado. Se conservan el orden de mensajes y los
-metadatos; los índices se generan desde cero. El resultado NO está redactado.
+`id`, a timezone-aware `started_at`, and at least one message are required. `language`
+is optional (default `en`), as is `metadata` (`dict[str, str]`, empty by default).
+`speaker` accepts `customer`, `agent`, `bot`, and `unknown`; the text must be non-empty.
+A validated `ChatPayload` is also accepted. Message order and metadata are preserved;
+indices are generated from zero. The result is NOT redacted.
 
 ## Twilio
 
-Construir un `TwilioWebhook(url=..., params=..., signature=...)` con la URL externa exacta,
-todos los campos originales del POST form-urlencoded y el encabezado `X-Twilio-Signature`.
-Pasarlo a `normalize_twilio_sms` o `normalize_twilio_recording`. Ambas funciones llaman
-obligatoriamente a `validate_twilio_webhook`: no existe un flag para omitir la firma.
-El helper usa `Settings.twilio_auth_token`; sin token o firma válida lanza `ConvIntelError`.
-Si `twilio_account_sid` está configurado, también se exige esa cuenta.
+Build a `TwilioWebhook(url=..., params=..., signature=...)` with the exact external URL,
+all original form-urlencoded POST fields, and the `X-Twilio-Signature` header.
+Pass it to `normalize_twilio_sms` or `normalize_twilio_recording`. Both functions
+unconditionally call `validate_twilio_webhook`: there is no flag to bypass the signature.
+The helper uses `Settings.twilio_auth_token`; without a token or valid signature it
+raises `ConvIntelError`. If `twilio_account_sid` is configured, that account is also
+required.
 
-El futuro endpoint T12 debe reconstruir la URL usando configuración de proxy de confianza,
-no encabezados forwarded arbitrarios; debe rechazar claves de formulario repetidas antes
-de convertirlas a `dict[str, str]`. No descartar campos desconocidos antes de validar:
-Twilio puede añadir campos y todos participan en la firma. No se aceptan webhooks JSON
-con `bodySHA256` en este helper. La validación no ofrece deduplicación/replay protection;
-T12 debe usar `MessageSid` o `RecordingSid` como clave idempotente.
+The future T12 endpoint must reconstruct the URL using trusted proxy configuration,
+not arbitrary forwarded headers; it must reject duplicate form keys before converting
+them to `dict[str, str]`. Do not discard unknown fields before validating: Twilio may
+add fields and all of them participate in the signature. JSON webhooks with `bodySHA256`
+are not accepted in this helper. Validation does not provide deduplication/replay
+protection; T12 must use `MessageSid` or `RecordingSid` as an idempotency key.
 
-- SMS entrante: exige `MessageSid` y `Body`, genera un turno `customer`, `channel=sms`.
-  No normaliza MMS sin texto ni WhatsApp. No retiene números de teléfono en metadata.
-- Grabación completada: exige `CallSid`, `RecordingSid`, `RecordingUrl` HTTPS sin credenciales,
-  `RecordingStatus=completed`, duración finita no negativa y `RecordingChannels` 1 o 2.
-  Devuelve `channel=voice`, sin turnos, con `audio_uri` y metadata de grabación.
-  No descarga `RecordingUrl`: el futuro adaptador debe descargarla con autenticación,
-  destinos permitidos y límites de tamaño, y pasar una ruta local al transcriptor.
-- `started_at` puede proporcionarse explícitamente. Si falta, es la hora UTC de recepción,
-  no una afirmación sobre la hora original de la llamada. No se persisten `From`/`To`.
+- Inbound SMS: requires `MessageSid` and `Body`, produces a `customer` turn,
+  `channel=sms`. Does not normalize textless MMS or WhatsApp. Does not retain phone
+  numbers in metadata.
+- Completed recording: requires `CallSid`, `RecordingSid`, HTTPS `RecordingUrl` without
+  credentials, `RecordingStatus=completed`, finite non-negative duration, and
+  `RecordingChannels` 1 or 2. Returns `channel=voice`, with no turns, with `audio_uri`
+  and recording metadata. Does not download `RecordingUrl`: the future adapter must
+  download it with authentication, allowed destinations, and size limits, and pass a
+  local path to the transcriber.
+- `started_at` can be provided explicitly. If missing, it is the UTC time of receipt,
+  not a claim about the original call time. `From`/`To` are not persisted.
 
-Los errores de validación no incluyen el payload original. Los spans `ingest.*` solo
-registran IDs y estados, nunca texto, teléfonos, URLs ni eventos de excepción. El llamante
-no debe registrar el objeto `Conversation` completo antes de la redacción PII de T02.
-La asignación de roles estéreo es configurable en el transcriptor: depende del sentido
-real de la llamada y no puede deducirse de `RecordingChannels`.
+Validation errors do not include the original payload. `ingest.*` spans only record IDs
+and statuses, never text, phone numbers, URLs, or exception events. The caller must not
+log the full `Conversation` object before T02 PII redaction. Stereo role assignment is
+configurable in the transcriber: it depends on the actual call direction and cannot be
+inferred from `RecordingChannels`.

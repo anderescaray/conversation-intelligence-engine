@@ -1,25 +1,25 @@
-# ASR local con faster-whisper
+# Local ASR with faster-whisper
 
-`WhisperTranscriber` satisface el contrato congelado `Transcriber` y devuelve `Conversation`.
-No es un operador de análisis ni devuelve `OperatorResult`. No hay pyannote, endpoints HTTP,
-descargas de grabaciones ni declaraciones de métricas Prometheus en este módulo.
+`WhisperTranscriber` satisfies the frozen `Transcriber` contract and returns `Conversation`.
+It is not an analysis operator and does not return `OperatorResult`. There is no pyannote,
+HTTP endpoints, recording downloads, or Prometheus metric declarations in this module.
 
-## Instalación y configuración
+## Installation and configuration
 
 ```bash
 uv sync
 ```
 
-El entorno normal permite importar ingesta/transcripción y ejecutar todas las unitarias sin
-faster-whisper, CTranslate2 ni torch. El backend real se importa de forma lazy siguiendo el
-patrón de T02. Para inferencia, tanto CPU como CUDA, instalar el grupo opt-in existente:
+The standard environment allows importing ingest/transcription and running all unit tests
+without faster-whisper, CTranslate2, or torch. The real backend is imported lazily following
+the T02 pattern. For inference, on both CPU and CUDA, install the existing opt-in group:
 
 ```bash
 uv sync --group ml
 ```
 
-Sin backend, una petición real falla con `TranscriptionError` y el comando de instalación.
-Las opciones son argumentos de constructor, agrupados en el modelo Pydantic `WhisperSettings`:
+Without the backend, a real request fails with `TranscriptionError` and the install command.
+Options are constructor arguments, grouped in the `WhisperSettings` Pydantic model:
 
 ```python
 from pathlib import Path
@@ -29,85 +29,85 @@ transcriber = WhisperTranscriber(WhisperSettings(model_path=Path("models/whisper
 conversation = await transcriber.transcribe("/srv/audio/call.wav", "call-001")
 ```
 
-Defaults: `small`, CPU `int8`, cuatro threads, idioma autodetectado. Opciones: `model_size`
+Defaults: `small`, CPU `int8`, four threads, auto-detected language. Options: `model_size`
 (`tiny`, `base`, `small`, `medium`, `large-v3`), `model_path`, `cache_dir`, `device`,
-`cpu_threads`, `language`, `stereo_speakers`. Los pesos deben corresponder a `model_size`.
-No se añadieron ajustes globales ni variables de entorno. Follow-up T12:
-**wire WhisperSettings to env** cuando se construya el endpoint/composición de la aplicación.
+`cpu_threads`, `language`, `stereo_speakers`. The weights must match `model_size`.
+No global settings or environment variables were added. Follow-up T12:
+**wire WhisperSettings to env** when building the application endpoint/composition.
 
-## Aprovisionamiento explícito: una vez, antes del servicio
+## Explicit provisioning: once, before serving
 
-Desde la raíz, este comando **sí descarga** el modelo `small` deliberadamente al directorio
-conocido `models/whisper-small`, ignorado por Git. No se ejecuta desde runtime ni desde tests:
+From the root directory, this command **intentionally downloads** the `small` model to the
+known directory `models/whisper-small`, ignored by Git. It is not run from runtime or tests:
 
 ```bash
 uv run --group ml python -c "from faster_whisper.utils import download_model; download_model('small', output_dir='models/whisper-small', use_auth_token=False)"
 ```
 
-Pasar esa ruta mediante `WhisperSettings(model_path=Path("models/whisper-small"))`. En
-producción, aprovisionar y montar el directorio de solo lectura antes de aceptar peticiones.
-Si se omite `model_path`, solo se busca el modelo en la caché local, nunca en Internet.
+Pass that path via `WhisperSettings(model_path=Path("models/whisper-small"))`. In
+production, provision and mount the directory read-only before accepting requests.
+If `model_path` is omitted, the model is only looked up in the local cache, never on the Internet.
 
-Se exigen `model.bin`, `config.json`, `tokenizer.json` y `vocabulary.json` o `vocabulary.txt`
-antes de construir el backend. `preprocessor_config.json` es opcional: el snapshot oficial
-`small` no lo incluye y faster-whisper usa defaults locales. El tokenizer sí es obligatorio:
-faster-whisper puede intentar descargarlo si falta incluso con `local_files_only=True`.
-Búsqueda en caché y constructor siempre usan carga local; no se usan tokens Hugging Face
-locales. Si faltan archivos obligatorios, se lanza un error de aprovisionamiento.
+`model.bin`, `config.json`, `tokenizer.json`, and `vocabulary.json` or `vocabulary.txt` are
+required before constructing the backend. `preprocessor_config.json` is optional: the official
+`small` snapshot does not include it and faster-whisper uses local defaults. The tokenizer is
+mandatory: faster-whisper may try to download it if missing even with `local_files_only=True`.
+Cache lookup and constructor always use local loading; local Hugging Face tokens are not used.
+If required files are missing, a provisioning error is raised.
 
-## Audio, roles y privacidad
+## Audio, roles, and privacy
 
-Se aceptan rutas locales y URIs `file://` locales, WAV/MP3/FLAC/OGG mono o estéreo. PyAV
-remuestrea a 16 kHz conservando los canales. La allowlist de demuxers/protocolos rechaza
-playlists y solicitudes de red nativas; no se descargan URLs `RecordingUrl`. Entradas vacías,
-inválidas o de más de dos canales fallan con `TranscriptionError`.
+Local paths and local `file://` URIs are accepted, mono or stereo WAV/MP3/FLAC/OGG. PyAV
+resamples to 16 kHz while preserving channels. The demuxer/protocol allowlist rejects
+playlists and native network requests; `RecordingUrl` URLs are not downloaded. Empty,
+invalid, or more-than-two-channel inputs fail with `TranscriptionError`.
 
-- Estéreo: izquierda → `customer`, derecha → `agent`, con `stereo_speakers` configurable
-  según el sentido real de la llamada Twilio. Mono → `unknown`, sin inventar diarización.
-- Un turno por segmento no vacío, orden cronológico estable, índices consecutivos y
-  timestamps relativos al audio. Se permiten solapamientos.
-- `asr_confidence = exp(avg_logprob)` acotada a [0,1]: aproximación geométrica de las
-  probabilidades de tokens del segmento, no una probabilidad calibrada. No se fusionan segmentos.
-- Silencio → conversación sin turnos. VAD usa el ONNX incluido en faster-whisper, sin descarga.
-  El primer canal con texto determina el idioma.
-- `redacted=False`. No registrar la conversación completa ni saltarse T02. `started_at`
-  corresponde a la producción del resultado ASR aislado; T12 conservará el inicio y metadata
-  originales, impondrá límites de audio y descargará las grabaciones autenticadas.
+- Stereo: left → `customer`, right → `agent`, with `stereo_speakers` configurable
+  according to the actual Twilio call direction. Mono → `unknown`, without fabricating diarization.
+- One turn per non-empty segment, stable chronological order, consecutive indices, and
+  audio-relative timestamps. Overlaps are allowed.
+- `asr_confidence = exp(avg_logprob)` clamped to [0,1]: geometric approximation of the
+  segment's token probabilities, not a calibrated probability. Segments are not merged.
+- Silence → conversation with no turns. VAD uses the ONNX model bundled in faster-whisper, with
+  no download. The first channel with text determines the language.
+- `redacted=False`. Do not log the full conversation or skip T02. `started_at` corresponds to
+  the production of the standalone ASR result; T12 will preserve the original start time and
+  metadata, enforce audio limits, and download authenticated recordings.
 
-La carga se reutiliza por instancia. Decodificación e inferencia se ejecutan fuera del event
-loop con `asyncio.to_thread`; un lock en el worker serializa el modelo incluso si se cancela
-una coroutine. Cancelar la espera no interrumpe CTranslate2.
+Loading is reused per instance. Decoding and inference run off the event loop with
+`asyncio.to_thread`; a lock in the worker serializes model access even if a coroutine is
+cancelled. Cancelling the wait does not interrupt CTranslate2.
 
-## CPU, CUDA y observabilidad
+## CPU, CUDA, and observability
 
-CPU `int8` es el default. `device="cuda"` solicita float16. Un `RuntimeError` o `ValueError`
-en carga/iteración provoca un único reintento completo en CPU int8, descartando resultados
-parciales y conservando CPU para futuras llamadas. El span registra `asr.fallback=cpu_int8`,
-no la excepción original. Un fallo nativo que termine el proceso no es recuperable mediante
-este mecanismo; la integración CUDA se ejecuta separadamente de CPU.
+CPU `int8` is the default. `device="cuda"` requests float16. A `RuntimeError` or `ValueError`
+during loading/iteration triggers a single full retry on CPU int8, discarding partial results
+and keeping CPU for future calls. The span records `asr.fallback=cpu_int8`, not the original
+exception. A native failure that terminates the process is not recoverable through this
+mechanism; CUDA integration runs separately from CPU.
 
-El span `asr.transcribe` incluye `conversation.id`, `asr.model`, `audio.duration_s`,
-`asr.device`, `asr.realtime_factor`; nunca texto, rutas, URLs ni eventos de excepción.
-Los fallos marcan estado ERROR. Se observa el histograma compartido
-`convintel.telemetry.metrics.ASR_REALTIME_FACTOR`, etiqueta `model`, una vez por transcripción
-exitosa y nunca en fallo. No se declara ni registra otro histograma.
+The `asr.transcribe` span includes `conversation.id`, `asr.model`, `audio.duration_s`,
+`asr.device`, `asr.realtime_factor`; never text, paths, URLs, or exception events.
+Failures set ERROR status. The shared histogram `convintel.telemetry.metrics.ASR_REALTIME_FACTOR`,
+label `model`, is observed once per successful transcription and never on failure. No other
+histogram is declared or registered.
 
-RTF = (decodificación + carga + inferencia) / duración real del archivo. El trabajo de ambos
-canales se divide por una sola duración, no por el doble. Cold incluye carga; warm reutiliza
-la instancia. No incluye espera por el lock. Metadata contiene modelo, dispositivo efectivo,
-duración y RTF. Un caso de prueba no demuestra el SLO p95 < 0.5.
+RTF = (decoding + loading + inference) / actual file duration. Work across both channels is
+divided by a single duration, not twice the duration. Cold includes loading; warm reuses the
+instance. Does not include waiting for the lock. Metadata contains model, effective device,
+duration, and RTF. A single test case does not prove the p95 < 0.5 SLO.
 
-## Pruebas y benchmark reproducible
+## Tests and reproducible benchmark
 
-Las unitarias generan tonos mono/estéreo y simulan el backend, con sockets bloqueados,
-spans en memoria y comprobaciones del contador/suma Prometheus. Verifican también imports
-lazy, pesos/tokenizer ausentes, errores lazy, fallback CUDA y aislamiento de `.env`.
+Unit tests generate mono/stereo tones and mock the backend, with blocked sockets, in-memory
+spans, and Prometheus count/sum checks. They also verify lazy imports, missing weights/tokenizer,
+lazy errors, CUDA fallback, and `.env` isolation.
 
-La integración usa la fixture pública JFK versionada en `tests/fixtures/audio/jfk.wav`.
-`PROVENANCE.md` documenta fuente, dominio público, conversión y hashes. `generate.py` crea
-localmente diez segundos de estéreo: [0,5) del discurso a la izquierda, [6,11) a la derecha,
-con silencio en la otra mitad de cada canal. Son fragmentos del mismo orador, no dos personas.
-No se requiere TTS, red ni descargas durante ninguna prueba.
+Integration tests use the public JFK fixture versioned in `tests/fixtures/audio/jfk.wav`.
+`PROVENANCE.md` documents source, public domain status, conversion, and hashes. `generate.py`
+locally creates ten seconds of stereo: [0,5) of the speech on the left, [6,11) on the right,
+with silence in the other half of each channel. These are fragments of the same speaker, not two
+people. No TTS, network, or downloads are required during any test.
 
 ```bash
 uv sync
@@ -121,52 +121,52 @@ uv run --group ml pytest -m 'integration and not gpu' tests/transcription -s -rs
 uv run --group ml pytest -m 'integration and gpu' tests/transcription -s -rs
 ```
 
-Las integraciones comprueban turnos de ambos canales y muestran RTF cold/warm, dispositivo
-solicitado/efectivo, cuatro threads y `language=en`. Sin `ml`, se omiten mediante
-`pytest.importorskip`; sin pesos preaprovisionados en `models/whisper-small`, se omiten con
-motivo explícito. `--asr-model-path=/ruta/local` permite otra ruta; si es incompleta, falla.
+Integration tests check turns from both channels and print cold/warm RTF, requested/effective
+device, four threads, and `language=en`. Without `ml`, they are skipped via `pytest.importorskip`;
+without pre-provisioned weights in `models/whisper-small`, they are skipped with an explicit
+reason. `--asr-model-path=/local/path` allows another path; if incomplete, it fails.
 
-## Resultados reales (2026-10-04)
+## Real results (2026-10-04)
 
 WSL2/Linux, Python 3.12.3, Ryzen 9 8940HX, RTX 5060 Laptop (sm_120, 8151 MiB), driver 592.82.
-Backend faster-whisper 1.2.1 / CTranslate2 4.8.2, cuatro threads CTranslate2, idioma `en` y
-fixture JFK estéreo de diez segundos. Una medición cold/warm por ejecución independiente:
+Backend faster-whisper 1.2.1 / CTranslate2 4.8.2, four CTranslate2 threads, language `en`, and
+ten-second stereo JFK fixture. One cold/warm measurement per independent run:
 
-| Solicitud | Dispositivo efectivo | Cold RTF | Warm RTF |
+| Request | Effective device | Cold RTF | Warm RTF |
 | --- | --- | --- | --- |
 | CPU int8 | CPU | 0.339061 | 0.200608 |
-| CUDA float16, entorno sin ajuste de loader | CPU (fallback) | 0.363580 | 0.192315 |
-| CUDA float16, rutas cuBLAS/cuDNN explícitas | CUDA | 0.839915 | 0.036978 |
+| CUDA float16, environment without loader adjustment | CPU (fallback) | 0.363580 | 0.192315 |
+| CUDA float16, explicit cuBLAS/cuDNN paths | CUDA | 0.839915 | 0.036978 |
 
-En el primer intento CUDA, CTranslate2 detectó una GPU, anunció float16 y cargó el modelo,
-pero al iterar segmentos lanzó exactamente:
+On the first CUDA attempt, CTranslate2 detected a GPU, announced float16, and loaded the model,
+but when iterating segments it raised exactly:
 `RuntimeError: Library libcublas.so.12 is not found or cannot be loaded`.
-El fallback funcionó; sus tiempos no son rendimiento GPU. Las bibliotecas ya estaban
-instaladas por torch en `ml`, pero no estaban en la ruta del loader de CTranslate2.
-No fue un fallo demostrado de kernels sm_120.
+The fallback worked; its timings are not GPU performance. The libraries were already installed
+by torch in `ml`, but were not on CTranslate2's loader path.
+It was not a demonstrated sm_120 kernel failure.
 
-El segundo intento pasó en CUDA con este ajuste limitado al proceso, sin instalar paquetes
-adicionales ni modificar configuración global (rutas para el entorno Python 3.12 del repo):
+The second attempt passed on CUDA with this process-scoped adjustment, without installing
+additional packages or modifying global configuration (paths for the repo's Python 3.12 environment):
 
 ```bash
 LD_LIBRARY_PATH="$PWD/.venv/lib/python3.12/site-packages/nvidia/cublas/lib:$PWD/.venv/lib/python3.12/site-packages/nvidia/cudnn/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
 uv run --group ml pytest -m 'integration and gpu' tests/transcription --asr-model-path=models/whisper-small -s -rs
 ```
 
-Ambos canales produjeron turnos en los tres casos. Cold es la primera inferencia de una
-instancia, incluyendo carga del modelo y VAD; el módulo faster-whisper ya fue importado por
-`pytest.importorskip`. Warm reutiliza la instancia. No es una medición p95 ni una garantía
-universal de compatibilidad GPU; solo se verificó esta combinación de hardware y versiones.
+Both channels produced turns in all three cases. Cold is the first inference of an instance,
+including model and VAD loading; the faster-whisper module was already imported by
+`pytest.importorskip`. Warm reuses the instance. This is not a p95 measurement or a universal
+GPU compatibility guarantee; only this hardware and version combination was verified.
 
-## Dependencias justificadas
+## Justified dependencies
 
-| Paquete | Grupo | Motivo |
+| Package | Group | Reason |
 | --- | --- | --- |
-| faster-whisper | ml | Backend real CTranslate2, opcional y lazy; unitarias no lo necesitan. |
-| av | base | Decodificación/remuestreo real de audio con allowlist, también en unitarias sin ml. |
-| numpy | base | PCM planar y separación de canales, usados directamente sin ml. |
-| twilio | base | Validador oficial de firmas webhook, usado sin servicios externos. |
+| faster-whisper | ml | Real CTranslate2 backend, optional and lazy; unit tests do not need it. |
+| av | base | Real audio decoding/resampling with allowlist, also in unit tests without ml. |
+| numpy | base | Planar PCM and channel separation, used directly without ml. |
+| twilio | base | Official webhook signature validator, used without external services. |
 
-CTranslate2 y ONNX Runtime son transitivas de faster-whisper. No se necesita soundfile.
-Se conservan las dependencias OTel API/SDK de main sin downgrade, y no se añaden torch/CUDA
-fuera del grupo `ml` existente. Las dependencias y el lock se gestionan con `uv add`/`uv lock`.
+CTranslate2 and ONNX Runtime are transitive dependencies of faster-whisper. soundfile is not needed.
+The OTel API/SDK dependencies from main are preserved without downgrade, and no torch/CUDA are
+added outside the existing `ml` group. Dependencies and the lockfile are managed with `uv add`/`uv lock`.
