@@ -168,12 +168,13 @@ def _assign_pii(intents: list[str], rng: random.Random) -> dict[int, list[Entity
 
 
 def scenarios(
-    seed: int, plan: PlanVersion = 4, taxonomy: TaxonomyVersion = 2
+    seed: int, plan: PlanVersion = 4, taxonomy: TaxonomyVersion = 3
 ) -> tuple[ScenarioV3, ...]:
     """Plans v3/v4 for golden-v1: v2 channel and intent quotas with plausible labels and PII.
 
     Plan 4 is current; plan 3 reproduces the generator 3.1 pilot. Taxonomy 1 reproduces the
-    descriptions used up to generator 3.2; taxonomy 2 (generator 3.3) changes no label.
+    descriptions used up to generator 3.2; taxonomy 2 (generator 3.3) and taxonomy 3
+    (generator 3.5) change no label.
     """
     if seed < 0:
         raise ValueError("seed must be nonnegative")

@@ -137,7 +137,7 @@ def with_judge(
         record = JudgeRecord(
             model_id="ollama:qwen3:8b",
             model_revision="test",
-            prompt_version="synthetic_judge/v3",
+            prompt_version="synthetic_judge/v5",
             prompt_sha256="c" * 64,
             input_sha256=digest(judge_input(sample)),
             temperature=0,

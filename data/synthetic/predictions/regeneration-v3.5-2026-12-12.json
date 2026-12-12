@@ -1,0 +1,410 @@
+{
+  "date": "2026-12-12",
+  "status": "preregistered-before-paid-calls",
+  "generator": "anthropic:claude-haiku-4-5",
+  "judge": "anthropic:claude-sonnet-5-5",
+  "generator_prompt": "synthetic/v6",
+  "judge_prompt": "synthetic_judge/v5",
+  "taxonomy_version": 3,
+  "guide": "evals/datasets/labeling-guide-v3.md",
+  "budget_usd": 4.5,
+  "spent_before_registration_usd": 0,
+  "gate_criterion": "Every control passes in each of two runs; stop on either failure. No prompt or control tuning.",
+  "gate_prediction": "30/30 on both runs; small extra charge and merchant payment are explicit in both new pairs.",
+  "gate_controls_sha256": "a4ca57fb3220fee4e250e27afdd79fa12041ee1c08069785c44ae8e9834aa8c5",
+  "gate_predictions": [
+    {
+      "id": "ctl-01-valid-resolved",
+      "expected_flagged": [],
+      "expected_evidence_errors": []
+    },
+    {
+      "id": "ctl-02-valid-escalation",
+      "expected_flagged": [],
+      "expected_evidence_errors": []
+    },
+    {
+      "id": "ctl-03-valid-informational",
+      "expected_flagged": [],
+      "expected_evidence_errors": []
+    },
+    {
+      "id": "ctl-04-broken-intent",
+      "expected_flagged": [
+        "intent"
+      ],
+      "expected_evidence_errors": []
+    },
+    {
+      "id": "ctl-05-broken-resolved-true",
+      "expected_flagged": [
+        "resolved"
+      ],
+      "expected_evidence_errors": []
+    },
+    {
+      "id": "ctl-06-broken-resolved-false",
+      "expected_flagged": [
+        "resolved"
+      ],
+      "expected_evidence_errors": []
+    },
+    {
+      "id": "ctl-07-broken-escalation-true",
+      "expected_flagged": [
+        "escalation_requested"
+      ],
+      "expected_evidence_errors": []
+    },
+    {
+      "id": "ctl-08-broken-escalation-false",
+      "expected_flagged": [
+        "escalation_requested"
+      ],
+      "expected_evidence_errors": []
+    },
+    {
+      "id": "ctl-09-broken-start",
+      "expected_flagged": [
+        "start_sentiment"
+      ],
+      "expected_evidence_errors": []
+    },
+    {
+      "id": "ctl-10-broken-end",
+      "expected_flagged": [
+        "end_sentiment"
+      ],
+      "expected_evidence_errors": []
+    },
+    {
+      "id": "ctl-11-valid-calm-problem",
+      "expected_flagged": [],
+      "expected_evidence_errors": []
+    },
+    {
+      "id": "ctl-12-broken-calm-problem-start",
+      "expected_flagged": [
+        "start_sentiment"
+      ],
+      "expected_evidence_errors": []
+    },
+    {
+      "id": "ctl-13-valid-refund-processed",
+      "expected_flagged": [],
+      "expected_evidence_errors": []
+    },
+    {
+      "id": "ctl-14-broken-refund-processed",
+      "expected_flagged": [
+        "resolved"
+      ],
+      "expected_evidence_errors": []
+    },
+    {
+      "id": "ctl-15-valid-obstacle",
+      "expected_flagged": [],
+      "expected_evidence_errors": []
+    },
+    {
+      "id": "ctl-16-broken-obstacle",
+      "expected_flagged": [
+        "resolved"
+      ],
+      "expected_evidence_errors": []
+    },
+    {
+      "id": "ctl-17-valid-courtesy-close",
+      "expected_flagged": [],
+      "expected_evidence_errors": []
+    },
+    {
+      "id": "ctl-18-broken-courtesy-close",
+      "expected_flagged": [
+        "end_sentiment"
+      ],
+      "expected_evidence_errors": []
+    },
+    {
+      "id": "ctl-19-valid-card-top-up-fee",
+      "expected_flagged": [],
+      "expected_evidence_errors": []
+    },
+    {
+      "id": "ctl-20-broken-pin-of-new-card",
+      "expected_flagged": [
+        "intent"
+      ],
+      "expected_evidence_errors": []
+    },
+    {
+      "id": "ctl-21-valid-resolved-escalation",
+      "expected_flagged": [],
+      "expected_evidence_errors": []
+    },
+    {
+      "id": "ctl-22-broken-resolved-escalation",
+      "expected_flagged": [
+        "resolved"
+      ],
+      "expected_evidence_errors": []
+    },
+    {
+      "id": "ctl-23-valid-mild-negative-start",
+      "expected_flagged": [],
+      "expected_evidence_errors": []
+    },
+    {
+      "id": "ctl-24-broken-mild-negative-end",
+      "expected_flagged": [
+        "end_sentiment"
+      ],
+      "expected_evidence_errors": []
+    },
+    {
+      "id": "ctl-25-valid-calm-neutral-start",
+      "expected_flagged": [],
+      "expected_evidence_errors": []
+    },
+    {
+      "id": "ctl-26-broken-calm-neutral-start",
+      "expected_flagged": [
+        "start_sentiment"
+      ],
+      "expected_evidence_errors": []
+    },
+    {
+      "id": "ctl-27-valid-small-extra-charge",
+      "expected_flagged": [],
+      "expected_evidence_errors": []
+    },
+    {
+      "id": "ctl-28-broken-small-extra-charge",
+      "expected_flagged": [
+        "intent"
+      ],
+      "expected_evidence_errors": []
+    },
+    {
+      "id": "ctl-29-valid-unknown-merchant",
+      "expected_flagged": [],
+      "expected_evidence_errors": []
+    },
+    {
+      "id": "ctl-30-broken-unknown-merchant",
+      "expected_flagged": [
+        "intent"
+      ],
+      "expected_evidence_errors": []
+    }
+  ],
+  "gate_cost_basis": {
+    "source": "data/synthetic/judge-checks/claude-sonnet-5-5-gate-v3-run2.json",
+    "observed_usd": 0.407432,
+    "controls": 26,
+    "estimated_usd_per_run": 0.5171252307692308,
+    "method": "Observed cost per control scaled to 30 with 10% allowance for the expanded guide and taxonomy."
+  },
+  "pilot_criterion": "At least 8 of the 10 preregistered slots admitted; stop below 8. No prompt or control tuning.",
+  "pilot_prediction": "8/10 admitted; 62 (unresolved neutral-to-positive request) and 136 (positive-to-neutral refund request) are predicted unfilled.",
+  "pilot_indices": [
+    11,
+    17,
+    29,
+    42,
+    56,
+    62,
+    79,
+    90,
+    113,
+    136
+  ],
+  "pilot_strata": [
+    {
+      "index": 11,
+      "intent": "top_up_by_card_charge",
+      "channel": "voice",
+      "resolved": true,
+      "escalation": false,
+      "start": "neutral",
+      "end": "positive",
+      "no_retained_candidate": true,
+      "predicted_admitted": true
+    },
+    {
+      "index": 17,
+      "intent": "lost_or_stolen_phone",
+      "channel": "voice",
+      "resolved": false,
+      "escalation": false,
+      "start": "neutral",
+      "end": "negative",
+      "no_retained_candidate": true,
+      "predicted_admitted": true
+    },
+    {
+      "index": 29,
+      "intent": "card_payment_not_recognised",
+      "channel": "voice",
+      "resolved": false,
+      "escalation": false,
+      "start": "negative",
+      "end": "neutral",
+      "no_retained_candidate": true,
+      "predicted_admitted": true
+    },
+    {
+      "index": 42,
+      "intent": "lost_or_stolen_phone",
+      "channel": "chat",
+      "resolved": true,
+      "escalation": false,
+      "start": "neutral",
+      "end": "neutral",
+      "no_retained_candidate": true,
+      "predicted_admitted": true
+    },
+    {
+      "index": 56,
+      "intent": "card_about_to_expire",
+      "channel": "voice",
+      "resolved": true,
+      "escalation": true,
+      "start": "negative",
+      "end": "positive",
+      "no_retained_candidate": true,
+      "predicted_admitted": true
+    },
+    {
+      "index": 62,
+      "intent": "change_pin",
+      "channel": "voice",
+      "resolved": false,
+      "escalation": false,
+      "start": "neutral",
+      "end": "positive",
+      "no_retained_candidate": true,
+      "predicted_admitted": false
+    },
+    {
+      "index": 79,
+      "intent": "extra_charge_on_statement",
+      "channel": "chat",
+      "resolved": false,
+      "escalation": false,
+      "start": "negative",
+      "end": "neutral",
+      "no_retained_candidate": true,
+      "predicted_admitted": true
+    },
+    {
+      "index": 90,
+      "intent": "get_physical_card",
+      "channel": "chat",
+      "resolved": false,
+      "escalation": false,
+      "start": "neutral",
+      "end": "neutral",
+      "no_retained_candidate": true,
+      "predicted_admitted": true
+    },
+    {
+      "index": 113,
+      "intent": "get_physical_card",
+      "channel": "voice",
+      "resolved": true,
+      "escalation": false,
+      "start": "neutral",
+      "end": "positive",
+      "no_retained_candidate": true,
+      "predicted_admitted": true
+    },
+    {
+      "index": 136,
+      "intent": "request_refund",
+      "channel": "chat",
+      "resolved": true,
+      "escalation": false,
+      "start": "positive",
+      "end": "neutral",
+      "no_retained_candidate": true,
+      "predicted_admitted": false
+    }
+  ],
+  "pilot_cost_basis": {
+    "generation_source": "data/synthetic/candidates/full-v3.2-haiku/report.json",
+    "observed_generation_usd_per_attempt": 0.004286405303030302,
+    "judge_source": "data/synthetic/candidates/full-v3.2-haiku-rejudge-j4-sonnet/report.json",
+    "estimate_usd": 0.6,
+    "method": "Budget estimate: about 25 attempts at roughly $0.024 each (historical $0.0043 generation plus longer guide allowance and $0.016 Sonnet judgment). Reassess after gates; never run if estimate exceeds remaining funds."
+  },
+  "gap_indices": [
+    0,
+    1,
+    9,
+    10,
+    11,
+    12,
+    13,
+    15,
+    16,
+    17,
+    20,
+    21,
+    23,
+    28,
+    29,
+    31,
+    33,
+    34,
+    35,
+    38,
+    39,
+    42,
+    44,
+    48,
+    51,
+    53,
+    56,
+    57,
+    59,
+    60,
+    61,
+    62,
+    64,
+    67,
+    73,
+    74,
+    76,
+    77,
+    78,
+    79,
+    81,
+    82,
+    83,
+    89,
+    90,
+    91,
+    92,
+    94,
+    96,
+    98,
+    99,
+    102,
+    113,
+    114,
+    121,
+    122,
+    124,
+    128,
+    135,
+    136,
+    137,
+    140,
+    141,
+    144,
+    149
+  ],
+  "retained_count": 85,
+  "execution": "Use new pilot folder and new remaining-gap folder; reuse pilot admissions instead of paying to regenerate them again. A passing pilot with failures leaves those slots visibly unfilled unless remaining work can resume their original attempts without changing labels or criteria. Merge all admitted replacements with the 85 retained candidates into a new folder. Each paid invocation is estimated against the remaining daily budget; retain a reserve for max-cost attempt overshoot and stop on unknown cost."
+}

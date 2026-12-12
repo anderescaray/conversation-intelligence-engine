@@ -69,7 +69,7 @@ from .validation import (
 )
 
 ROOT = Path(__file__).resolve().parents[2]
-PROMPT_VERSION = 5
+PROMPT_VERSION = 6
 
 
 class Progress(BaseModel):
@@ -625,7 +625,7 @@ async def generate_run(
                 await asyncio.to_thread(append_jsonl, directory / "candidates.jsonl", candidate)
                 samples = [s for s in samples if s.conversation.id != scenario.id]
                 samples.append(candidate)
-            print(record.model_dump_json(), flush=True)
+            print(record.model_dump_json(exclude={"masked_turns"}), flush=True)
             if candidate is not None or record.category == "timeout":
                 break
         if stopped:

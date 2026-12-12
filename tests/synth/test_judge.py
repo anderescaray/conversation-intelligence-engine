@@ -87,7 +87,7 @@ async def test_blind_judge_never_sees_targets_or_pii_values(
     assert TAXONOMY in prompt and "<conversation>" in prompt
     assert record.input_sha256 == digest(judge_input(sample))
     assert record.passed and record.mismatched_labels == ()
-    assert record.prompt_version == "synthetic_judge/v4"
+    assert record.prompt_version == "synthetic_judge/v5"
 
 
 @pytest.mark.parametrize("label", LABELS)
@@ -200,14 +200,14 @@ async def test_closed_intent_schema_rejects_invented_labels(settings: Settings) 
     client = LLMClient(settings, chat_model=model, sleep=no_sleep)
     report = await run_gate(client, DEFAULT_CONTROLS)
     assert report.results[0].error == "LLMError" and not report.results[0].ok
-    assert not report.gate_passed and report.passed_controls == "25/26"
-    assert report.field_correct["intent"] == "25/26"
+    assert not report.gate_passed and report.passed_controls == "29/30"
+    assert report.field_correct["intent"] == "29/30"
 
 
 def test_controls_break_exactly_one_label_and_use_masked_pii() -> None:
     controls = load_controls(DEFAULT_CONTROLS)
-    assert len(controls) == 26
-    assert sum(c.broken is None for c in controls) == 11
+    assert len(controls) == 30
+    assert sum(c.broken is None for c in controls) == 13
     broken = [c.broken for c in controls if c.broken]
     assert set(broken) == set(LABELS)
     assert sum(c.targets.resolved is False for c in controls if c.broken == "resolved") == 3
@@ -235,8 +235,8 @@ async def test_gate_passes_a_truthful_judge_and_reports_counts(
         responses=[tool_answer(JudgeObservation, truthful(c).model_dump()) for c in controls]
     )
     report = await run_gate(LLMClient(settings, chat_model=model), DEFAULT_CONTROLS)
-    assert report.gate_passed and report.passed_controls == "26/26"
-    assert report.field_correct == {label: "26/26" for label in LABELS}
+    assert report.gate_passed and report.passed_controls == "30/30"
+    assert report.field_correct == {label: "30/30" for label in LABELS}
     assert report.judge_model_id == "ollama:qwen3:8b" and report.cost_usd == 0
     assert report.judge_temperature == 0.0
     assert {s.name for s in spans.get_finished_spans()} >= {
@@ -267,8 +267,8 @@ async def test_gate_fails_a_judge_that_reads_false_targets_as_mismatches(
     assert not report.gate_passed
     failed = {r.id for r in report.results if not r.ok}
     assert "ctl-01-valid-resolved" in failed and "ctl-08-broken-escalation-false" not in failed
-    assert report.field_correct["escalation_requested"] == "4/26"
-    assert report.field_correct["intent"] == "26/26"
+    assert report.field_correct["escalation_requested"] == "4/30"
+    assert report.field_correct["intent"] == "30/30"
 
 
 def test_only_current_judge_passed_samples_reach_human_review(
@@ -383,9 +383,10 @@ def test_gate_v2_keeps_the_original_controls_and_covers_the_failure_patterns() -
 
 def test_gate_v3_keeps_gate_v2_verbatim_and_adds_borderline_sentiment_controls() -> None:
     v2 = (DEFAULT_CONTROLS.parent / "judge_controls_v2.jsonl").read_text().splitlines()
-    v3 = DEFAULT_CONTROLS.read_text().splitlines()
-    assert DEFAULT_CONTROLS.name == "judge_controls_v3.jsonl" and v3[:22] == v2
-    new = load_controls(DEFAULT_CONTROLS)[22:]
+    v3_path = DEFAULT_CONTROLS.parent / "judge_controls_v3.jsonl"
+    v3 = v3_path.read_text().splitlines()
+    assert v3[:22] == v2
+    new = load_controls(v3_path)[22:]
     assert len(new) == 4
     assert all(c.broken in (None, "start_sentiment", "end_sentiment") for c in new)
     mild = [c for c in new if "negative" in (c.truth.start_sentiment, c.truth.end_sentiment)]
@@ -404,3 +405,18 @@ def test_judge_temperature_records_the_provider_default_for_sonnet() -> None:
     for model, sent in (("claude-sonnet-5-5", None), ("claude-haiku-4-5", 0.0)):
         settings = Settings(_env_file=None, llm_provider="anthropic", llm_model=model)  # pyright: ignore[reportCallIssue]
         assert sent_temperature(LLMClient(settings), prompt) == sent
+
+
+def test_gate_v4_preserves_v3_bytes_and_tests_both_directions_of_the_pair() -> None:
+    old = (DEFAULT_CONTROLS.parent / "judge_controls_v3.jsonl").read_bytes()
+    assert DEFAULT_CONTROLS.read_bytes().startswith(old)
+    controls = load_controls(DEFAULT_CONTROLS)
+    assert len(controls) == 30
+    new = controls[26:]
+    for valid, broken in (new[:2], new[2:]):
+        assert valid.broken is None and broken.broken == "intent"
+        assert valid.turns == broken.turns and valid.truth == broken.truth
+        assert {valid.truth.intent, broken.targets.intent} == {
+            "extra_charge_on_statement",
+            "card_payment_not_recognised",
+        }

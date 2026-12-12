@@ -970,3 +970,39 @@ uv lock --check
 
 La decisión de audio regenerable sin DVC/LFS y revisión ligada al hash está propuesta para
 ADR-0007. El humano la incorporará en otra PR de docs; T06 no crea ni modifica ADR-0006.
+
+## Generator 3.5: registered regeneration plan (2026-12-12)
+
+The human authorized synthesis tests under `tests/synth/` and deferred independent review to
+human execution. Existing non-English sections above remain unchanged pending a separate PR.
+Guide v3 adds only the accepted extra-charge / unrecognised-card-payment pair to guide v2.
+The audit evidence above distinguishes a small standalone charge (125/166 train examples name
+about one currency unit) from an unrecognised merchant purchase (130/168 explicitly deny or
+fail to recognise the payment). This is a Banking77 labeling convention, not a general banking rule.
+Generator `synthetic/v6` and judge `synthetic_judge/v5` embed guide v3 verbatim; judge v5 binds
+only to taxonomy v3. Historical guides, prompts, descriptions and records remain unchanged.
+The generator version is 3.5.0; scenario plan v4 and its target labels are unchanged.
+
+Gate v4 preserves all 26 v3 controls byte-for-byte and adds two valid and two intent-broken
+controls, covering both directions of the audited pair. **Fixed criterion: all 30 controls must
+pass in each of two Sonnet 5.5 runs.** Predict 30/30 twice. Sonnet uses provider-default sampling;
+two passes do not establish determinism or estimate accuracy.
+
+The ten-slot pilot deliberately selects difficult strata and missing intents: indices
+11, 17, 29, 42, 56, 62, 79, 90, 113, 136. It includes neutral reporting of a problem,
+neutral closures, an unresolved neutral-to-positive request, a positive-to-neutral refund
+request, resolved escalation, both newly separated intents, and all five intents absent even
+before rejudging. **Fixed criterion: at least 8/10 admitted.** Predict 8/10; indices 62 and 136
+are the predicted failures. This is a stress pilot, not a representative acceptance-rate estimate.
+Any gate or pilot failure stops the work without prompt/control tuning.
+
+The complete preregistration, per-control predictions, pilot strata and 65 gap indices are in
+`data/synthetic/predictions/regeneration-v3.5-2026-12-12.json`. Historical Sonnet gate cost is
+$0.407432 for 26 controls; scaled to 30 plus 10% gives about $0.517 per run. Pilot planning
+estimate is $0.60, using observed generation/judge costs with longer-guide and retry allowances.
+Re-estimate before every invocation against the $4.50 daily ceiling; keep an overshoot reserve
+because generation's cap is checked before each attempt. Stop if paid cost becomes unknown.
+Pilot admissions will be reused when filling the 65 gaps, then merged with the 85 retained
+candidates into a new folder. No new data is human-approved. Generation console output now
+omits masked conversation turns; rejected masked text remains in the existing artifact schema
+for audit, not console logs. No new paid run has occurred at registration time.

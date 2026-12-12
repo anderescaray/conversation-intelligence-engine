@@ -5,16 +5,15 @@ candidates were generated and judged against. Version 1 served generators up to 
 prompt v2. Version 2 (generator 3.3, judge prompt v3) follows an audit against Banking77 train
 examples: four descriptions contradicted their examples, confusable families got disambiguating
 wording that labeling-guide-v1 repeats verbatim, and three were reworded only so that no
-description shares six consecutive words with a Banking77 utterance. Version 3 is a proposal
-for the next regeneration: the judge read two extra_charge_on_statement candidates as
+description shares six consecutive words with a Banking77 utterance. Version 3 (generator 3.5,
+judge prompt v5) separates a pair: the judge read two extra_charge_on_statement candidates as
 card_payment_not_recognised because "unexplained" and "not recognised" overlap, while the train
-examples separate them cleanly. It is deliberately left out of `DESCRIPTIONS` until a prompt and
-judge are bound to it. Descriptions paraphrase; they never quote an utterance.
+examples separate them cleanly. Descriptions paraphrase; they never quote an utterance.
 """
 
 from typing import Literal
 
-TaxonomyVersion = Literal[1, 2]
+TaxonomyVersion = Literal[1, 2, 3]
 
 BANKING77_REVISION = "796a4623935746f71378f0ebd435635a8ce08e50"
 INTENT_DESCRIPTIONS_V1: dict[str, str] = {
@@ -249,5 +248,6 @@ INTENT_DESCRIPTIONS_V3: dict[str, str] = {**INTENT_DESCRIPTIONS_V2, **_SEPARATED
 DESCRIPTIONS: dict[TaxonomyVersion, dict[str, str]] = {
     1: INTENT_DESCRIPTIONS_V1,
     2: INTENT_DESCRIPTIONS_V2,
+    3: INTENT_DESCRIPTIONS_V3,
 }
-INTENT_DESCRIPTIONS = INTENT_DESCRIPTIONS_V2
+INTENT_DESCRIPTIONS = INTENT_DESCRIPTIONS_V3
