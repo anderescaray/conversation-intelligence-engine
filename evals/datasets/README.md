@@ -1045,3 +1045,169 @@ incomplete. The next-run estimate is **$2.630504**, scaling pilot cost per slot 
 10% allowance; prediction is 50/55 admitted (not an extra acceptance criterion). Available
 budget is **$3.092280**; invocation cap $2.85 leaves $0.242280 for attempt overshoot. The exact
 indices and estimate are in `gate-v4-2026-12-12/regeneration-estimate.json` alongside gate reports.
+
+### Completed regeneration and merged candidates (2026-12-12)
+
+The remaining run admitted **45/55**, below the prediction of 50/55; this was a prediction,
+not an additional gate. It attempted every selected slot, used 134 attempts, and cost
+**$2.308118** versus the $2.630504 estimate. It did not reach its $2.85 invocation cap.
+Together with the pilot, all **65 gaps were attempted**, yielding **54 admissions and 11
+unfilled slots**, in 154 attempts. No exhausted attempt budgets were reset.
+
+The new folder `data/synthetic/candidates/merged-v3.5-2026-12-12/` combines **85 retained +
+9 pilot + 45 remaining-run candidates = 139/150**. Sources were read only; candidate contents,
+labels and provenance were preserved. All merged candidates validate, are judge-reviewable
+and pass duplicate checks. Coverage is **76/77 intents**; `card_not_working` remains absent.
+The full per-intent counts below include that zero. **This is not golden-v1: there are no new
+human approvals, and the 150-slot quotas are incomplete.**
+
+| Quota | Merged | Planned |
+| --- | ---: | ---: |
+| Chat | 92 | 100 |
+| Voice | 47 | 50 |
+| Resolved | 70 | 75 |
+| Unresolved | 69 | 75 |
+| Customer escalation requested | 28 | 30 |
+
+Provenance is intentionally mixed: 85 candidates retain generator `synthetic/v3`, judge
+`synthetic_judge/v4` and taxonomy v2; 54 use generator `synthetic/v6`, judge
+`synthetic_judge/v5` and taxonomy v3. Neither changed v3 intent description occurs among
+the 85 retained candidates. All four slots for the newly separated pair are now admitted.
+
+#### Spend and predictions
+
+| Run | Admission/control prediction | Actual | Estimate USD | Actual USD |
+| --- | --- | --- | ---: | ---: |
+| Gate 1 | 30/30 | 30/30, pass | 0.517125 | 0.486588 |
+| Gate 2 | 30/30 | 30/30, pass | 0.535247 | 0.486338 |
+| Pilot | 8/10 | 9/10, pass (minimum 8) | 0.575150 | 0.434794 |
+| Remaining gaps | 50/55 | 45/55 | 2.630504 | 2.308118 |
+| **Total** | | | | **3.715838** |
+
+The $4.50 daily limit was respected; **$0.784162 remains unspent**. All run costs are known.
+No additional paid calls were made to improve failed outcomes. Independent review is deferred
+to the human. The pre-run estimates and full reports remain beside the gate and candidate
+artifacts. The two gate runs agree on all 150 field values; six evidence selections differ,
+all valid. Runtime aliases are recorded honestly with unresolved model revisions.
+
+#### Unfilled slots and failure evidence
+
+Across both generation runs, 100/154 attempts were rejected: 61 label mismatches,
+22 escalation-evidence failures and 17 unowned-PII failures. Among judge rejections,
+failed fields were resolution 28, final sentiment 22, intent 12, initial sentiment 11 and
+escalation 1 (an attempt can fail multiple fields). Seven slots stopped after three
+systematic judge failures; four exhausted all nine allowed attempts. No timeout or unknown
+paid usage occurred. The remaining run repaired eight skeleton outputs successfully;
+nine slots were rerolled, five of which were admitted.
+
+| Index | Intent | Attempts | Failure evidence |
+| --- | --- | ---: | --- |
+| 001 | `pending_top_up` | 3 | label_mismatch: 3; judge fields intent: 3 |
+| 009 | `pin_blocked` | 3 | label_mismatch: 3; judge fields resolved: 3, start_sentiment: 1 |
+| 012 | `getting_virtual_card` | 9 | label_mismatch: 9; judge fields resolved: 7, end_sentiment: 3 |
+| 013 | `getting_spare_card` | 9 | escalation_evidence: 7, unowned_pii: 2 |
+| 021 | `request_refund` | 3 | label_mismatch: 3; judge fields intent: 3, start_sentiment: 1 |
+| 059 | `pending_transfer` | 9 | escalation_evidence: 7, label_mismatch: 2; judge fields resolved: 2, escalation_requested: 1 |
+| 062 | `change_pin` | 3 | label_mismatch: 3; judge fields resolved: 3, end_sentiment: 2 |
+| 081 | `passcode_forgotten` | 3 | label_mismatch: 3; judge fields resolved: 3 |
+| 098 | `lost_or_stolen_card` | 3 | label_mismatch: 3; judge fields resolved: 2, start_sentiment: 3 |
+| 114 | `card_not_working` | 3 | label_mismatch: 3; judge fields intent: 3, start_sentiment: 3, resolved: 1 |
+| 135 | `transfer_not_received_by_recipient` | 9 | unowned_pii: 9 |
+
+
+These are observed failure categories, not a human semantic review. In particular, unowned-PII
+flags require inspection to distinguish invented sensitive details from detector false positives.
+The human should review the masked failure artifacts, especially the sole missing intent,
+and decide whether a future version should change generation guidance, plausibility rules,
+or validators. Such changes need independent controls and a fresh preregistered pilot; do not
+relabel these outputs or tune prompts against the failed controls.
+
+#### Coverage per intent
+
+| Intent | Retained | Regenerated | Merged | Planned |
+| --- | ---: | ---: | ---: | ---: |
+| `Refund_not_showing_up` | 1 | 1 | 2 | 2 |
+| `activate_my_card` | 1 | 1 | 2 | 2 |
+| `age_limit` | 2 | 0 | 2 | 2 |
+| `apple_pay_or_google_pay` | 2 | 0 | 2 | 2 |
+| `atm_support` | 1 | 0 | 1 | 1 |
+| `automatic_top_up` | 1 | 1 | 2 | 2 |
+| `balance_not_updated_after_bank_transfer` | 1 | 1 | 2 | 2 |
+| `balance_not_updated_after_cheque_or_cash_deposit` | 1 | 1 | 2 | 2 |
+| `beneficiary_not_allowed` | 2 | 0 | 2 | 2 |
+| `cancel_transfer` | 2 | 0 | 2 | 2 |
+| `card_about_to_expire` | 0 | 2 | 2 | 2 |
+| `card_acceptance` | 2 | 0 | 2 | 2 |
+| `card_arrival` | 0 | 2 | 2 | 2 |
+| `card_delivery_estimate` | 2 | 0 | 2 | 2 |
+| `card_linking` | 2 | 0 | 2 | 2 |
+| `card_not_working` | 0 | 0 | 0 | 1 |
+| `card_payment_fee_charged` | 1 | 1 | 2 | 2 |
+| `card_payment_not_recognised` | 0 | 2 | 2 | 2 |
+| `card_payment_wrong_exchange_rate` | 2 | 0 | 2 | 2 |
+| `card_swallowed` | 0 | 2 | 2 | 2 |
+| `cash_withdrawal_charge` | 1 | 1 | 2 | 2 |
+| `cash_withdrawal_not_recognised` | 1 | 1 | 2 | 2 |
+| `change_pin` | 0 | 1 | 1 | 2 |
+| `compromised_card` | 0 | 2 | 2 | 2 |
+| `contactless_not_working` | 1 | 1 | 2 | 2 |
+| `country_support` | 2 | 0 | 2 | 2 |
+| `declined_card_payment` | 1 | 1 | 2 | 2 |
+| `declined_cash_withdrawal` | 0 | 2 | 2 | 2 |
+| `declined_transfer` | 0 | 2 | 2 | 2 |
+| `direct_debit_payment_not_recognised` | 1 | 1 | 2 | 2 |
+| `disposable_card_limits` | 1 | 1 | 2 | 2 |
+| `edit_personal_details` | 2 | 0 | 2 | 2 |
+| `exchange_charge` | 1 | 0 | 1 | 1 |
+| `exchange_rate` | 1 | 1 | 2 | 2 |
+| `exchange_via_app` | 1 | 1 | 2 | 2 |
+| `extra_charge_on_statement` | 0 | 2 | 2 | 2 |
+| `failed_transfer` | 1 | 0 | 1 | 1 |
+| `fiat_currency_support` | 2 | 0 | 2 | 2 |
+| `get_disposable_virtual_card` | 1 | 1 | 2 | 2 |
+| `get_physical_card` | 0 | 2 | 2 | 2 |
+| `getting_spare_card` | 1 | 0 | 1 | 2 |
+| `getting_virtual_card` | 1 | 0 | 1 | 2 |
+| `lost_or_stolen_card` | 0 | 1 | 1 | 2 |
+| `lost_or_stolen_phone` | 0 | 2 | 2 | 2 |
+| `order_physical_card` | 2 | 0 | 2 | 2 |
+| `passcode_forgotten` | 1 | 0 | 1 | 2 |
+| `pending_card_payment` | 2 | 0 | 2 | 2 |
+| `pending_cash_withdrawal` | 1 | 1 | 2 | 2 |
+| `pending_top_up` | 1 | 0 | 1 | 2 |
+| `pending_transfer` | 1 | 0 | 1 | 2 |
+| `pin_blocked` | 0 | 1 | 1 | 2 |
+| `receiving_money` | 2 | 0 | 2 | 2 |
+| `request_refund` | 0 | 1 | 1 | 2 |
+| `reverted_card_payment?` | 2 | 0 | 2 | 2 |
+| `supported_cards_and_currencies` | 2 | 0 | 2 | 2 |
+| `terminate_account` | 1 | 1 | 2 | 2 |
+| `top_up_by_bank_transfer_charge` | 1 | 1 | 2 | 2 |
+| `top_up_by_card_charge` | 0 | 2 | 2 | 2 |
+| `top_up_by_cash_or_cheque` | 2 | 0 | 2 | 2 |
+| `top_up_failed` | 2 | 0 | 2 | 2 |
+| `top_up_limits` | 1 | 1 | 2 | 2 |
+| `top_up_reverted` | 2 | 0 | 2 | 2 |
+| `topping_up_by_card` | 1 | 1 | 2 | 2 |
+| `transaction_charged_twice` | 2 | 0 | 2 | 2 |
+| `transfer_fee_charged` | 2 | 0 | 2 | 2 |
+| `transfer_into_account` | 2 | 0 | 2 | 2 |
+| `transfer_not_received_by_recipient` | 1 | 0 | 1 | 2 |
+| `transfer_timing` | 1 | 1 | 2 | 2 |
+| `unable_to_verify_identity` | 1 | 1 | 2 | 2 |
+| `verify_my_identity` | 1 | 1 | 2 | 2 |
+| `verify_source_of_funds` | 0 | 2 | 2 | 2 |
+| `verify_top_up` | 1 | 1 | 2 | 2 |
+| `virtual_card_not_working` | 1 | 1 | 2 | 2 |
+| `visa_or_mastercard` | 2 | 0 | 2 | 2 |
+| `why_verify_identity` | 2 | 0 | 2 | 2 |
+| `wrong_amount_of_cash_received` | 1 | 1 | 2 | 2 |
+| `wrong_exchange_rate_for_cash_withdrawal` | 2 | 0 | 2 | 2 |
+
+
+Next steps belong to the human: review the draft PR and candidate labels, decide how to
+address the 11 remaining slots and missing intent, run independent review, arrange Piper audio,
+and authorize a rebase on main. Golden export remains blocked until all quotas and current
+human approvals are present. No rebase, merge, approval, audio generation or independent
+review was performed in this session. Local checks and artifact integrity tests must pass
+before committing these results; GitHub reported no CI checks during the session.

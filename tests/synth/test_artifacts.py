@@ -145,3 +145,87 @@ def test_v3_2_full_run_publishes_only_judge_passed_plan_v4_candidates() -> None:
         assert reviewable(sample)
         validate_sample(sample)
         ensure_unique(sample, samples[:index])
+
+
+def test_v3_5_gate_reports_match_frozen_controls_and_prompt() -> None:
+    from convintel.llm import load_prompt
+    from scripts.synth.judge_check import GateReport, check_control, load_controls
+    from scripts.synth.storage import digest
+
+    controls_path = ROOT / "tests/synth/judge_controls_v4.jsonl"
+    controls = load_controls(controls_path)
+    directory = ROOT / "data/synthetic/judge-checks/gate-v4-2026-12-12"
+    for number in (1, 2):
+        report = GateReport.model_validate_json(
+            (directory / f"sonnet-run{number}.json").read_text()
+        )
+        assert report.controls_sha256 == file_hash(controls_path)
+        assert report.prompt_sha256 == digest(load_prompt("synthetic_judge", 5))
+        assert report.gate_passed and report.passed_controls == "30/30"
+        assert report.judge_temperature is None
+        for control, result in zip(controls, report.results, strict=True):
+            assert control.id == result.id and result.observation is not None
+            assert check_control(control, result.observation).ok
+
+
+def test_v3_5_merge_preserves_sources_labels_gaps_and_daily_budget() -> None:
+    from collections import Counter
+
+    from scripts.synth.judge_check import GateReport
+    from scripts.synth.merge import MergeReport
+    from scripts.synth.schema import Annotation
+
+    root = ROOT / "data/synthetic/candidates"
+    sources = (
+        "full-v3.2-haiku-rejudge-j4-sonnet",
+        "pilot-v3.5-2026-12-12",
+        "regeneration-v3.5-2026-12-12",
+    )
+    original = {
+        sample.conversation.id: sample for name in sources for sample in load_samples(root / name)
+    }
+    directory = root / "merged-v3.5-2026-12-12"
+    merged = load_samples(directory)
+    report = MergeReport.model_validate_json((directory / "report.json").read_text())
+    assert len(merged) == report.size == 139
+    assert {s.conversation.id: s for s in merged} == original
+    assert report.unfilled_indices == [1, 9, 12, 13, 21, 59, 62, 81, 98, 114, 135]
+    assert report.intents_missing == ["card_not_working"]
+    assert report.intent_counts == dict(Counter(s.labels.scenario.intent for s in merged))
+    assert read_jsonl(directory / "conversations.jsonl", Conversation) == [
+        s.conversation for s in merged
+    ]
+    assert read_jsonl(directory / "labels.jsonl", Annotation) == [s.labels for s in merged]
+    for index, sample in enumerate(merged):
+        assert reviewable(sample)
+        validate_sample(sample)
+        ensure_unique(sample, merged[:index])
+    plan = scenarios(42, taxonomy=3)
+    selected: set[int] = set()
+    spent = 0.0
+    for name in sources[1:]:
+        run = RunSpec.model_validate_json((root / name / "run.json").read_text())
+        assert run.indices is not None and not selected.intersection(run.indices)
+        selected.update(run.indices)
+        result = Report.model_validate_json((root / name / "report.json").read_text())
+        attempts = read_jsonl(root / name / "attempts.jsonl", Attempt)
+        assert {a.id for a in attempts} == {plan[i].id for i in run.indices}
+        assert result.stopped_reason is None and result.human_approved == 0
+        assert all(a.cost_usd is not None for a in attempts)
+        assert result.cost_usd == pytest.approx(sum(a.cost_usd or 0 for a in attempts))
+        spent += result.cost_usd or 0
+        for sample in load_samples(root / name):
+            scenario = sample.labels.scenario
+            assert isinstance(scenario, ScenarioV3)
+            assert scenario == reroll(plan[scenario.index], scenario.reroll)
+    retained = {s.labels.scenario.index for s in load_samples(root / sources[0])}
+    assert len(selected) == 65 and selected == set(range(150)) - retained
+    for number in (1, 2):
+        gate = GateReport.model_validate_json(
+            (
+                ROOT / f"data/synthetic/judge-checks/gate-v4-2026-12-12/sonnet-run{number}.json"
+            ).read_text()
+        )
+        assert gate.cost_usd is not None
+        spent += gate.cost_usd
+    assert spent == pytest.approx(3.715838) and spent <= 4.5
