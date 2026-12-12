@@ -1,7 +1,15 @@
+"""Local ASR with faster-whisper.
+
+Nothing is downloaded at runtime (AGENTS.md rule 11). Unless `model_path` names a directory,
+the model is loaded from the local Hugging Face cache at the commit pinned in `PINNED_MODELS`,
+provisioned once with `provision_command()`. Without a pin there is no fallback to `main`.
+"""
+
 import asyncio
 import importlib
 import math
-from collections.abc import Iterable
+import shlex
+from collections.abc import Iterable, Mapping
 from datetime import UTC, datetime
 from itertools import chain
 from pathlib import Path
@@ -50,6 +58,52 @@ def _import_backend(name: str) -> ModuleType:
         ) from None
 
 
+class PinnedModel(BaseModel):
+    """The exact commit of a Hub model and the files that loading it needs."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    repo_id: str = Field(pattern=r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+    revision: str = Field(pattern=r"^[0-9a-f]{40}$")
+    files: tuple[str, ...] = Field(min_length=1)
+
+
+PINNED_MODELS: Mapping[str, PinnedModel] = {
+    # Commit read from refs/main of the local HF cache, written on 2026-10-04 by the provisioning
+    # behind the README benchmarks; on 2026-12-12 a metadata-only listing showed it is still the
+    # repo's main. The files are the four that loading reads; the repo has no
+    # preprocessor_config.json.
+    "small": PinnedModel(
+        repo_id="Systran/faster-whisper-small",
+        revision="536b0662742c02347bc0e980a01041f333bce120",
+        files=("config.json", "model.bin", "tokenizer.json", "vocabulary.txt"),
+    ),
+}
+"""Model sizes loadable from the HF cache. Other sizes need an explicit `model_path`."""
+
+
+def provision_command(model_size: str, cache_dir: Path | None = None) -> str:
+    """The one-off command that puts the pinned revision of `model_size` in the HF cache."""
+    pin = _pinned(model_size)
+    command = (
+        f"uv run --group ml hf download {pin.repo_id} {' '.join(pin.files)} "
+        f"--revision {pin.revision}"
+    )
+    if cache_dir is not None:
+        command += f" --cache-dir {shlex.quote(str(cache_dir))}"
+    return command
+
+
+def _pinned(model_size: str) -> PinnedModel:
+    try:
+        return PINNED_MODELS[model_size]
+    except KeyError:
+        raise TranscriptionError(
+            f"No pinned revision for ASR model size '{model_size}'; pass a provisioned "
+            "directory as WhisperSettings.model_path. See convintel/transcription/README.md."
+        ) from None
+
+
 class WhisperSettings(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -73,33 +127,48 @@ class WhisperTranscriber:
         return await asyncio.to_thread(self._transcribe, audio_uri, conversation_id)
 
     def _resolve_model(self) -> Path:
-        message = (
-            "ASR weights are missing or incomplete. Download them explicitly before starting: "
-            'uv run --group ml python -c "from faster_whisper.utils import download_model; '
-            f"download_model('{self.settings.model_size}', "
-            f"output_dir='models/whisper-{self.settings.model_size}', use_auth_token=False)\". "
-            "Pass that directory as WhisperSettings.model_path; "
-            "see convintel/transcription/README.md."
+        path = self.settings.model_path
+        if path is None:
+            return self._resolve_pinned()
+        if not _has_runtime_files(path):
+            raise TranscriptionError(
+                "ASR weights in WhisperSettings.model_path are missing or incomplete; "
+                "see convintel/transcription/README.md."
+            )
+        return path
+
+    def _resolve_pinned(self) -> Path:
+        """Find the pinned snapshot in the local HF cache: a lookup that never reaches the Hub.
+
+        A commit hash is looked up directly under `snapshots/`, never through `refs/main`.
+        `allow_patterns` limits huggingface_hub's own completeness check to the pinned files, so
+        a cache filled by `provision_command()` is accepted.
+        """
+        size = self.settings.model_size
+        pin = _pinned(size)
+        missing = TranscriptionError(
+            f"ASR model {size} ({pin.repo_id}@{pin.revision}) is missing or incomplete in the "
+            "local Hugging Face cache; provision it with: "
+            f"{provision_command(size, self.settings.cache_dir)}"
         )
+        hub = _import_backend("huggingface_hub")
         try:
-            path = self.settings.model_path
-            if path is None:
-                path = Path(
-                    _import_backend("faster_whisper.utils").download_model(
-                        self.settings.model_size,
-                        local_files_only=True,
-                        cache_dir=str(self.settings.cache_dir) if self.settings.cache_dir else None,
-                        use_auth_token=False,
-                    )
+            path = Path(
+                hub.snapshot_download(
+                    pin.repo_id,
+                    revision=pin.revision,
+                    allow_patterns=list(pin.files),
+                    local_files_only=True,
+                    cache_dir=str(self.settings.cache_dir) if self.settings.cache_dir else None,
+                    token=False,
                 )
-            required = ("model.bin", "config.json", "tokenizer.json")
-            if not all((path / name).is_file() for name in required) or not any(
-                (path / name).is_file() for name in ("vocabulary.json", "vocabulary.txt")
-            ):
-                raise TranscriptionError(message)
-            return path
+            )
         except (OSError, ValueError):
-            raise TranscriptionError(message) from None
+            # LocalEntryNotFoundError is an OSError; the fixed message says how to fix it.
+            raise missing from None
+        if not all((path / name).is_file() for name in pin.files):
+            raise missing
+        return path
 
     def _load_model(self) -> _WhisperModel:
         if self._model is None:
@@ -202,6 +271,15 @@ class WhisperTranscriber:
             self._model = None
             span.set_attribute("asr.fallback", "cpu_int8")
             return self._recognize(channels, duration)
+
+
+def _has_runtime_files(path: Path) -> bool:
+    # Without tokenizer.json, faster-whisper fetches a tokenizer from the Hub even when loading
+    # with local_files_only=True.
+    required = ("model.bin", "config.json", "tokenizer.json")
+    return all((path / name).is_file() for name in required) and any(
+        (path / name).is_file() for name in ("vocabulary.json", "vocabulary.txt")
+    )
 
 
 def _decode_local(audio_uri: str) -> tuple[tuple[NDArray[np.float32], ...], float]:
