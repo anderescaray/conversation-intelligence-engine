@@ -184,6 +184,7 @@ def test_v3_5_merge_preserves_sources_labels_gaps_and_daily_budget() -> None:
     original = {
         sample.conversation.id: sample for name in sources for sample in load_samples(root / name)
     }
+    assert len(original) == sum(len(load_samples(root / name)) for name in sources)
     directory = root / "merged-v3.5-2026-12-12"
     merged = load_samples(directory)
     report = MergeReport.model_validate_json((directory / "report.json").read_text())

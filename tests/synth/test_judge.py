@@ -413,6 +413,10 @@ def test_gate_v4_preserves_v3_bytes_and_tests_both_directions_of_the_pair() -> N
     controls = load_controls(DEFAULT_CONTROLS)
     assert len(controls) == 30
     new = controls[26:]
+    assert {new[0].truth.intent, new[2].truth.intent} == {
+        "extra_charge_on_statement",
+        "card_payment_not_recognised",
+    }
     for valid, broken in (new[:2], new[2:]):
         assert valid.broken is None and broken.broken == "intent"
         assert valid.turns == broken.turns and valid.truth == broken.truth

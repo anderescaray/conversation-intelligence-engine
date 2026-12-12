@@ -1211,3 +1211,87 @@ and authorize a rebase on main. Golden export remains blocked until all quotas a
 human approvals are present. No rebase, merge, approval, audio generation or independent
 review was performed in this session. Local checks and artifact integrity tests must pass
 before committing these results; GitHub reported no CI checks during the session.
+
+### Independent-review follow-up: survivorship and gate limits
+
+The December 12 preregistration order is evidenced by **git commit order and server-side PR
+comment times**, not by wall-clock fields in the saved artifacts. Commit `b57d232` precedes
+the gate/pilot result commit `b1e8d40`, which precedes the final result commit `bd7096d`.
+The PR comments record preregistration before paid calls at 15:58:05 UTC, both gate passes at
+16:00:57 UTC, the pilot result at 16:04:07 UTC, and the final report at 16:20:16 UTC.
+The historical artifacts have not been backfilled or rewritten. Synthetic conversation
+`started_at` values are fictional scenario times, not execution timestamps.
+
+#### Joint-stratum survivorship across all 150 planned slots
+
+The following disjoint strata cross resolution, customer-requested escalation, initial
+sentiment and final sentiment, pooling intents and channels. Every planned slot appears once;
+counts compare the 139 merged admissions against `scenarios(42, taxonomy=3)`, not merely the
+65 regeneration gaps. This is selection survival, not a population prevalence or an accuracy
+estimate. Marginal quotas hide the depletion of difficult label combinations.
+
+| Resolved | Escalation requested | Initial sentiment | Final sentiment | Admitted / planned | Survival |
+| --- | --- | --- | --- | ---: | ---: |
+| false | false | negative | negative | 21 / 23 | 91.3% |
+| false | false | negative | neutral | 9 / 10 | 90.0% |
+| false | false | neutral | negative | 14 / 14 | 100.0% |
+| false | false | neutral | neutral | 3 / 4 | 75.0% |
+| false | false | neutral | positive | 1 / 3 | 33.3% |
+| false | true | negative | negative | 21 / 21 | 100.0% |
+| true | false | negative | neutral | 3 / 3 | 100.0% |
+| true | false | negative | positive | 7 / 9 | 77.8% |
+| true | false | neutral | neutral | 2 / 3 | 66.7% |
+| true | false | neutral | positive | 49 / 49 | 100.0% |
+| true | false | positive | neutral | 2 / 2 | 100.0% |
+| true | true | negative | positive | 7 / 9 | 77.8% |
+| **Total** | | | | **139 / 150** | **92.7%** |
+
+In overlapping summaries, unresolved neutral-to-positive slots retain only 1/3, while resolved
+neutral-to-positive slots retain 49/49. Resolved escalations retain 7/9 versus 21/21 unresolved
+escalations. Neutral-to-neutral slots retain 5/7. Informational intents retain 42/42, while
+request intents retain 31/36. Downstream evaluations on this candidate slice therefore
+underrepresent difficult and non-canonical label combinations; single-axis coverage does not
+remove that survivorship bias.
+
+#### Observed failure mechanisms; human design decisions pending
+
+Neon's independent review identified four mechanisms in the preserved failure artifacts.
+These are observations for human adjudication, **not implemented fixes or decisions to change
+the plan, prompts, validators, or labels**:
+
+- **Detector false positive in 013:** attempts 5 and 9 flag a delivery-window number range as
+  unowned PII. The review identifies an ordinary business/working-day range rather than
+  invented personal data. No validator exception has been added.
+- **Zero-PII slot in 135:** the scenario has no PII slots, but in all nine attempts the agent
+  requests recipient identity or bank details and the customer supplies unowned information.
+  This is a mismatch between the zero-PII scenario and the generated interaction, not a reason
+  to silently add PII slots or admit the rejected outputs.
+- **Structural scenario tension:** the review flags 012, 062, 013, 059, 009, 081 and 098.
+  Unresolved self-service requests with neutral-to-positive trajectories tend to become
+  resolved or close neutrally. Resolved customer escalations in a short two-speaker dialogue
+  often become agent-initiated escalation or deferred resolution. These observations do not
+  decide whether guidance, turn structure or a future plausibility plan should change.
+- **Confusable-intent drift:** 001 (`pending_top_up`, with an IBAN slot) was judged
+  `pending_transfer` in all three attempts; 021 (`request_refund`) was judged
+  `transaction_charged_twice` in all three. The sole missing intent's slot, 114
+  (`card_not_working`), drifted to `declined_card_payment` and neutral initial sentiment in
+  all three attempts. No target labels were changed to match those outputs.
+
+The review also flags surface-template repetition in admitted 029 and 048: the same merchant
+identity template and a £45 amount. This remains a human-review note, not a duplicate-rule
+change or a reason to rewrite admitted artifacts.
+
+#### Gate v4 limitation and requirement for the next gate
+
+Gate v4 has 30 controls but only 28 distinct dialogues: ctl-27/28 share one dialogue and
+ctl-29/30 share another. Since the judge is blind to targets, each valid/broken pair sends the
+same dialogue and tests deterministic comparison with different targets. Those four controls
+are **two dialogue cases, not four independent semantic cases**. In addition, ctl-27/28 echo
+taxonomy v3's exclusion wording, making that distinction more explicit than natural customer
+speech. Two perfect runs do not establish robustness to natural ambiguity.
+
+Do not change `judge_controls_v4.jsonl` retroactively. The **next gate must use independent,
+naturally worded dialogues**, including distinct dialogues for valid and broken cases, without
+copying the taxonomy's exclusion clauses. Its criteria and predictions must be fixed before
+execution. No next-gate design or human decision on the failed scenario combinations is made
+here.
