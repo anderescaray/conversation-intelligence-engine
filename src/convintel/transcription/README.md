@@ -59,6 +59,10 @@ uv run --group ml hf download Systran/faster-whisper-small config.json model.bin
   Hub. `allow_patterns` limits huggingface_hub's own completeness check to the pinned files.
   The snapshot **directory** is then passed to `WhisperModel(..., local_files_only=True)`,
   which does no resolution of its own for a directory.
+- End-to-end check (2026-12-12): on an empty `HF_HOME`, this exact command downloaded
+  486.2 MB in 64.1 s: the four pinned files only, with `model.bin` matching its LFS sha256.
+  The CPU integration test then passed from that cache with all sockets blocked, both with and
+  without `HF_HUB_OFFLINE=1`.
 - If the snapshot or any pinned file is missing, the first transcription fails with
   `TranscriptionError("ASR model small (<repo>@<commit>) is missing or incomplete in the local
   Hugging Face cache; provision it with: <command>")`, with no chained cause. A size without

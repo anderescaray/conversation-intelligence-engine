@@ -273,7 +273,9 @@ def test_provisioning_command_downloads_exactly_the_pinned_files() -> None:
 
 
 def test_readme_documents_the_provisioning_command() -> None:
-    assert implementation.provision_command("small") in README.read_text(encoding="utf-8")
+    # A whole line, not a substring: a truncated command would match a prefix of the README.
+    lines = README.read_text(encoding="utf-8").splitlines()
+    assert implementation.provision_command("small") in lines
 
 
 async def test_unpinned_size_never_resolves_main(
