@@ -140,3 +140,15 @@ def test_declared_length_over_limit_is_413(
     status, body = post_conversation(client, value, json.dumps(chat()).encode())
     assert (status, body) == (413, {"detail": BODY_TOO_LARGE})
     assert not pipeline.seen
+
+
+@pytest.mark.parametrize("value", [b"0", b"0" * 5000], ids=["zero", "5000-zeros"])
+def test_all_zero_declared_length_passes_the_guard(
+    client: TestClient, pipeline: FakePipeline, value: bytes
+) -> None:
+    # lstrip("0") leaves "" here: the guard must compare 0, not call int("").
+    status, body = post_conversation(client, value, b"")
+    assert (status, body["detail"]) == (422, "Invalid request body.")
+    status, body = asgi_post(client, SMS, value, b"", b"application/x-www-form-urlencoded")
+    assert (status, body) == (403, {"detail": "Invalid Twilio webhook."})
+    assert not pipeline.seen
