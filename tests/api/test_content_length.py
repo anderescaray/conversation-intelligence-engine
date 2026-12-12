@@ -17,12 +17,21 @@ from convintel.api.limits import BODY_TOO_LARGE, INVALID_CONTENT_LENGTH, MAX_CON
 
 CONVERSATIONS = "/v1/conversations"
 SMS = "/v1/twilio/sms"
+FORM = b"application/x-www-form-urlencoded"
 
 
 def asgi_post(
-    client: TestClient, path: str, content_length: bytes, body: bytes, content_type: bytes
+    client: TestClient,
+    path: str,
+    content_length: bytes | list[bytes],
+    body: bytes,
+    content_type: bytes,
 ) -> tuple[int, Any]:
-    """POST through the ASGI interface with `content_length` sent as raw header bytes."""
+    """POST through the ASGI interface with `content_length` sent as raw header bytes.
+
+    A list sends one `content-length` header entry per item, which h11 would merge or refuse.
+    """
+    lengths = content_length if isinstance(content_length, list) else [content_length]
     messages: list[dict[str, Any]] = []
     scope: dict[str, Any] = {
         "type": "http",
@@ -37,7 +46,7 @@ def asgi_post(
         "headers": [
             (b"host", b"testserver"),
             (b"content-type", content_type),
-            (b"content-length", content_length),
+            *[(b"content-length", value) for value in lengths],
         ],
         "client": ("testclient", 50000),
         "server": ("testserver", 80),
@@ -101,9 +110,7 @@ def test_conversations_reject_non_ascii_digit_content_length(
 def test_twilio_rejects_non_ascii_digit_content_length(
     client: TestClient, pipeline: FakePipeline, value: bytes
 ) -> None:
-    status, body = asgi_post(
-        client, SMS, value, b"Body=hello", b"application/x-www-form-urlencoded"
-    )
+    status, body = asgi_post(client, SMS, value, b"Body=hello", FORM)
     assert (status, body) == (400, {"detail": INVALID_CONTENT_LENGTH})
     assert not pipeline.seen
 
@@ -149,6 +156,24 @@ def test_all_zero_declared_length_passes_the_guard(
     # lstrip("0") leaves "" here: the guard must compare 0, not call int("").
     status, body = post_conversation(client, value, b"")
     assert (status, body["detail"]) == (422, "Invalid request body.")
-    status, body = asgi_post(client, SMS, value, b"", b"application/x-www-form-urlencoded")
+    status, body = asgi_post(client, SMS, value, b"", FORM)
     assert (status, body) == (403, {"detail": "Invalid Twilio webhook."})
+    assert not pipeline.seen
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        pytest.param([b"10", b"10"], id="duplicate"),
+        pytest.param([b"10", b"20"], id="conflicting"),
+        pytest.param([b"10", b"\xb2"], id="valid-then-superscript"),
+    ],
+)
+@pytest.mark.parametrize("path", [CONVERSATIONS, SMS])
+def test_several_content_length_headers_are_400(
+    client: TestClient, pipeline: FakePipeline, path: str, values: list[bytes]
+) -> None:
+    content_type = b"application/json" if path == CONVERSATIONS else FORM
+    status, body = asgi_post(client, path, values, json.dumps(chat()).encode(), content_type)
+    assert (status, body) == (400, {"detail": INVALID_CONTENT_LENGTH})
     assert not pipeline.seen
