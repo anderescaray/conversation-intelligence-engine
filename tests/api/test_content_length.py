@@ -6,11 +6,14 @@ header bytes: the test client re-encodes header values and h11 would reject them
 """
 
 import json
+import logging
 from typing import Any
 
 import pytest
 from api_support import SECRET, FakePipeline
 from fastapi.testclient import TestClient
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+from prometheus_client import REGISTRY, generate_latest
 from test_conversations import body_of_size, chat
 
 from convintel.api.limits import BODY_TOO_LARGE, INVALID_CONTENT_LENGTH, MAX_CONVERSATION_BYTES
@@ -177,3 +180,38 @@ def test_several_content_length_headers_are_400(
     status, body = asgi_post(client, path, values, json.dumps(chat()).encode(), content_type)
     assert (status, body) == (400, {"detail": INVALID_CONTENT_LENGTH})
     assert not pipeline.seen
+
+
+@pytest.mark.parametrize(
+    ("path", "span_names"),
+    [
+        # CappedBodyRoute reads the body before the handler opens `api.conversations`.
+        pytest.param(CONVERSATIONS, [], id="conversations"),
+        # The Twilio handlers open their span before reading the form.
+        pytest.param(SMS, ["api.twilio.sms"], id="twilio-sms"),
+    ],
+)
+def test_content_length_value_never_leaks(
+    client: TestClient,
+    spans: InMemorySpanExporter,
+    caplog: pytest.LogCaptureFixture,
+    path: str,
+    span_names: list[str],
+) -> None:
+    labels = {"route": path, "status": "400"}
+    before = REGISTRY.get_sample_value("convintel_requests_total", labels) or 0.0
+    caplog.set_level(logging.DEBUG)
+    content_type = b"application/json" if path == CONVERSATIONS else FORM
+    status, body = asgi_post(client, path, SECRET.encode(), SECRET.encode(), content_type)
+
+    assert (status, body) == (400, {"detail": INVALID_CONTENT_LENGTH})
+    assert REGISTRY.get_sample_value("convintel_requests_total", labels) == before + 1
+    for record in caplog.records:
+        assert SECRET not in record.getMessage()
+        assert record.exc_info is None
+    finished = spans.get_finished_spans()
+    assert [span.name for span in finished] == span_names
+    for span in finished:
+        assert SECRET not in str(dict(span.attributes or {}))
+        assert not span.events
+    assert SECRET not in generate_latest(REGISTRY).decode()
