@@ -1,0 +1,38 @@
+rule_files: [slo.rules.yml]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'convintel_pipeline_latency_seconds_bucket{job="convintel-api",channel="sms",le="4.0"}'
+        values: '0+90x60'
+      - series: 'convintel_pipeline_latency_seconds_bucket{job="convintel-api",channel="sms",le="8.0"}'
+        values: '0+100x60'
+      - series: 'convintel_pipeline_latency_seconds_bucket{job="convintel-api",channel="sms",le="+Inf"}'
+        values: '0+100x60'
+      - series: 'convintel_pipeline_latency_seconds_count{job="convintel-api",channel="sms"}'
+        values: '0+100x60'
+      - series: 'convintel_asr_realtime_factor_bucket{job="convintel-api",model="test",le="0.5"}'
+        values: '0+90x60'
+      - series: 'convintel_asr_realtime_factor_bucket{job="convintel-api",model="test",le="1.0"}'
+        values: '0+100x60'
+      - series: 'convintel_asr_realtime_factor_bucket{job="convintel-api",model="test",le="+Inf"}'
+        values: '0+100x60'
+      - series: 'convintel_requests_total{job="convintel-api",route="/v1/conversations",status="200"}'
+        values: '0+99x60'
+      - series: 'convintel_requests_total{job="convintel-api",route="/v1/conversations",status="500"}'
+        values: '0+1x60'
+      - series: 'convintel_requests_total{job="convintel-api",route="/v1/conversations",status="422"}'
+        values: '0+1000x60'
+      - series: 'convintel_operator_errors_total{job="convintel-api",operator="summary",error_type="LLMError"}'
+        values: '0+1x60'
+      - series: 'convintel_llm_cost_usd_total{job="convintel-api",model="test",operator="summary"}'
+        values: '0+1x60'
+    promql_expr_test:
+      - expr: convintel:pipeline_errors:ratio_1h
+        eval_time: 60m
+        exp_samples:
+          - {labels: 'convintel:pipeline_errors:ratio_1h{}', value: 0.02}
+      - expr: count(ALERTS{alertstate="firing"})
+        eval_time: 60m
+        exp_samples:
+          - {labels: '{}', value: 4}

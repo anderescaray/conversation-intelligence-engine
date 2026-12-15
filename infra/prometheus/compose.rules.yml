@@ -1,0 +1,5 @@
+# Paths resolve relative to infra/docker-compose.yml (the first Compose file).
+services:
+  prometheus:
+    volumes:
+      - ./prometheus/slo.rules.yml:/etc/prometheus/slo.rules.yml:ro

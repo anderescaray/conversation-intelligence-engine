@@ -1,0 +1,53 @@
+groups:
+  - name: convintel.slo
+    rules:
+      - record: convintel:text_latency_seconds:p95_5m
+        expr: |
+          histogram_quantile(0.95, sum by (le) (
+            rate(convintel_pipeline_latency_seconds_bucket{job="convintel-api",channel=~"chat|sms|whatsapp"}[5m])
+          ))
+      - record: convintel:voice_rtf:p95_5m
+        expr: |
+          histogram_quantile(0.95, sum by (le) (
+            rate(convintel_asr_realtime_factor_bucket{job="convintel-api"}[5m])
+          ))
+      # Counters have no common request identifier. A 5xx and operator errors
+      # may overlap. Cap this conservative estimate at one per request.
+      - record: convintel:pipeline_errors:ratio_1h
+        expr: |
+          clamp_max((
+            (sum(increase(convintel_requests_total{job="convintel-api",route=~"/v1/conversations|/v1/twilio/(sms|recording)",status=~"5.."}[1h])) or vector(0))
+            +
+            (sum(increase(convintel_operator_errors_total{job="convintel-api"}[1h])) or vector(0))
+          ) / (
+            sum(increase(convintel_requests_total{job="convintel-api",route=~"/v1/conversations|/v1/twilio/(sms|recording)",status=~"[25].."}[1h])) > 0
+          ), 1)
+      - record: convintel:cost_usd_per_conversation:mean_1h
+        expr: |
+          sum(increase(convintel_llm_cost_usd_total{job="convintel-api"}[1h]))
+          / (sum(increase(convintel_pipeline_latency_seconds_count{job="convintel-api"}[1h])) > 0)
+
+      - alert: ConvIntelSlowText
+        expr: convintel:text_latency_seconds:p95_5m >= 4
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: Text pipeline p95 reached 4 seconds. Inspect operator latency.
+      - alert: ConvIntelSlowVoice
+        expr: convintel:voice_rtf:p95_5m >= 0.5
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: ASR p95 RTF reached 0.5. Check inference capacity.
+      - alert: ConvIntelPipelineErrors
+        expr: convintel:pipeline_errors:ratio_1h >= 0.01
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: Hourly error upper bound reached 1%. Check overlapping operator failures and 5xx.
+      - alert: ConvIntelHighCost
+        expr: convintel:cost_usd_per_conversation:mean_1h >= 0.005
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: Hourly mean spend reached USD 0.005 per conversation. Review model usage.
