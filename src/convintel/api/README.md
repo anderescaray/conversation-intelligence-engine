@@ -99,6 +99,13 @@ app = create_app(
   only `loc` and `type`), logs carry exception type names only, spans `api.*` carry
   `conversation.id`, `channel` and `error.type`.
 
+## Span status
+
+`api.*` spans follow the OTel HTTP server conventions: a failure answered with a 4xx (an
+`HTTPException` below 500, or `AudioRejectedError`) is the caller's mistake and leaves the span
+status unset, without `error.type`. Anything else (5xx, unexpected exceptions) sets the status to
+ERROR and `error.type` to the exception's type name, never its message.
+
 ## Error mapping
 
 | Exception | Status | Body `detail` |

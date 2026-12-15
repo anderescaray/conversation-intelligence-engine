@@ -3,16 +3,20 @@ import logging
 import math
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from api_support import NOW, SECRET, FakePipeline, FakeTranscriber, write_wav
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+from opentelemetry.trace import StatusCode
 from prometheus_client import REGISTRY, generate_latest
+from starlette.exceptions import HTTPException
 
 from convintel.api import audio
+from convintel.api.audio import AudioRejectedError
+from convintel.api.errors import ServiceNotConfiguredError, is_client_error
 from convintel.api.limits import BODY_TOO_LARGE, MAX_CONVERSATION_BYTES
 from convintel.errors import (
     ConvIntelError,
@@ -109,6 +113,66 @@ def test_rejects_conversations_without_content(client: TestClient, pipeline: Fak
     response = client.post(ROUTE, json=chat(turns=[]))
     assert response.status_code == 422
     assert not pipeline.seen
+
+
+def conversation_span(spans: InMemorySpanExporter) -> Any:
+    (span,) = [s for s in spans.get_finished_spans() if s.name == "api.conversations"]
+    return span
+
+
+@pytest.mark.parametrize(
+    ("body", "status"),
+    [
+        (chat(turns=[]), 422),
+        (chat(audio_uri="../x"), 422),
+        (chat(turns=[], audio_uri="a.wav"), 413),
+    ],
+    ids=["no_content", "audio_outside_spool", "audio_too_large"],
+)
+def test_client_errors_leave_the_span_status_unset(
+    client: TestClient,
+    spans: InMemorySpanExporter,
+    spool_dir: Path,
+    body: dict[str, Any],
+    status: int,
+) -> None:
+    # OTel HTTP semantic conventions: a 4xx is not a server error, so no ERROR and no error.type.
+    write_wav(spool_dir / "a.wav")
+    cast(FastAPI, client.app).state.convintel.spool.max_bytes = 100
+    assert client.post(ROUTE, json=body).status_code == status
+    span = conversation_span(spans)
+    assert span.status.status_code is StatusCode.UNSET
+    assert "error.type" not in (span.attributes or {})
+
+
+@pytest.mark.parametrize(
+    ("exc", "expected"),
+    [
+        (HTTPException(400), True),
+        (HTTPException(499), True),
+        (HTTPException(500), False),
+        (HTTPException(503), False),
+        (HTTPException(399), False),
+        (AudioRejectedError("too_large"), True),
+        (AudioRejectedError("outside_spool"), True),
+        (ServiceNotConfiguredError("synthetic"), False),
+        (OperatorError("sentiment", "synthetic"), False),
+        (RuntimeError("synthetic"), False),
+    ],
+)
+def test_is_client_error(exc: BaseException, expected: bool) -> None:
+    assert is_client_error(exc) is expected
+
+
+def test_server_errors_mark_the_span_as_error(
+    make_app: Callable[..., FastAPI], pipeline: FakePipeline, spans: InMemorySpanExporter
+) -> None:
+    pipeline.error = OperatorError("sentiment", "synthetic")
+    with TestClient(make_app()) as client:
+        assert client.post(ROUTE, json=chat()).status_code == 500
+    span = conversation_span(spans)
+    assert span.status.status_code is StatusCode.ERROR
+    assert (span.attributes or {})["error.type"] == "OperatorError"
 
 
 def test_validation_errors_do_not_echo_input(client: TestClient) -> None:
