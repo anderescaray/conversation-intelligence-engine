@@ -32,11 +32,15 @@ dev = [
     "httpx2>=2.13,<3",
     "hypothesis>=6.168.3",
     "pre-commit>=4.0",
+    "promql-parser>=0.12.0",
     "pyright[nodejs]>=1.1.400",
     "pytest>=8.3",
     "pytest-asyncio>=0.24",
     "ruff>=0.8",
     "types-pyyaml>=6.0.12.20260906",
+]
+loadtest = [
+    "locust>=2.48.0",
 ]
 # Local model work only (torch, spaCy NER model); never installed by default or in CI.
 # See docs/adr/0005.
