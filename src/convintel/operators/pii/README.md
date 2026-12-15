@@ -17,7 +17,7 @@ result.output.entities  # offsets into the ORIGINAL turn text
 |---|---|---|
 | `PERSON` | spaCy NER (`en_core_web_lg`) | Score 0.85 |
 | `PHONE_NUMBER` | Presidio (`phonenumbers`) | Score 0.4, unvalidated |
-| `EMAIL_ADDRESS` | Presidio regex + TLD check | |
+| `EMAIL_ADDRESS` | Presidio regex + TLD check (`OfflineEmailRecognizer`) | Public Suffix List from tldextract's bundled snapshot, never downloaded |
 | `CREDIT_CARD` | Presidio regex + Luhn | |
 | `IBAN_CODE` | Presidio regex + mod-97 | |
 | `ACCOUNT_NUMBER` | `AccountNumberRecognizer` | 6-17 digits (optionally hyphen-grouped) **and** a keyword (`account`, `acct`, `a/c`, `member/customer id/number/no`) within 40 characters |
@@ -35,6 +35,14 @@ is kept, e.g. order numbers.
   in `pyproject.toml`, must match the spaCy minor version): install it with
   `uv sync --group ml`. The redactor never downloads anything; if the model is missing it raises
   `OperatorError("pii", "... run `uv sync --group ml`")`.
+- Email validation never reaches the network (#47). Presidio's stock `EmailRecognizer` calls
+  `tldextract.extract()`, which downloads the Public Suffix List on first use and caches it per
+  user and venv. `build_analyzer` replaces it with `OfflineEmailRecognizer` (same regex,
+  context and score), which checks the domain against the snapshot bundled with the
+  installed tldextract (pinned in `uv.lock`): no URL, no disk cache, the same answer on every
+  machine. The snapshot is parsed when the analyzer is built, so in `warmup()`. Trade-off:
+  a suffix added to the list after that tldextract release is not recognized, so an address
+  under it is not redacted until tldextract is upgraded.
 - The analyzer (spaCy pipeline) is a lock-protected per-process singleton (`get_analyzer`).
   Loading it takes a few seconds.
 - `await redactor.warmup()` loads the analyzer and runs one analysis on a fixed non-PII
@@ -78,3 +86,6 @@ is kept, e.g. order numbers.
   synthetic names stands in for NER. 24 labelled synthetic cases + hypothesis properties.
 - Integration (`-m integration`): real `en_core_web_lg`, prints recall per entity type;
   skipped when the `ml` group is not installed.
+- Offline (`test_pii_offline.py`, unit): redacts an email with every IP socket refused and
+  tldextract's default extractor on an empty cache; a fresh process checks that loading the
+  list needs neither network nor disk cache.

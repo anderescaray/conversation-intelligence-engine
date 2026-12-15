@@ -1,5 +1,11 @@
 """Custom Presidio recognizers.
 
+Email: Presidio's `EmailRecognizer` validates each match with `tldextract.extract()`, whose
+default extractor downloads the Public Suffix List on first use and caches it per user and venv
+(#47). A request carrying an email would then reach the network, and which list it got would
+depend on the machine. `OfflineEmailRecognizer` validates against the snapshot bundled with the
+installed tldextract (pinned in the lockfile): no URL, no disk cache, same answer everywhere.
+
 Account numbers have no checksum and look like any other long number (order IDs, amounts,
 phone numbers without separators), so the regex alone is not evidence. A match only counts
 when a context word sits next to it in the raw text.
@@ -11,8 +17,10 @@ match instead keeps the behaviour identical whatever spaCy model is loaded.
 
 import re
 
+import tldextract
 from presidio_analyzer import Pattern, PatternRecognizer, RecognizerResult
 from presidio_analyzer.nlp_engine import NlpArtifacts
+from presidio_analyzer.predefined_recognizers import EmailRecognizer
 
 ACCOUNT_NUMBER = "ACCOUNT_NUMBER"
 
@@ -82,3 +90,19 @@ def has_account_context(text: str, start: int, end: int) -> bool:
         return False
     trailing = text[end + keyword_after.end() : end + keyword_after.end() + _CLAIM_CHARS]
     return not _DIGIT.search(trailing)
+
+
+_BUNDLED_PSL = tldextract.TLDExtract(suffix_list_urls=(), cache_dir=None)
+"""Public Suffix List from tldextract's bundled snapshot only (`fallback_to_snapshot`)."""
+
+
+def load_bundled_psl() -> None:
+    """Parse the bundled snapshot now, so the first email in a request does not pay for it."""
+    _BUNDLED_PSL("example.com")
+
+
+class OfflineEmailRecognizer(EmailRecognizer):
+    """Presidio's email regex and TLD check, without the network (see the module docstring)."""
+
+    def validate_result(self, pattern_text: str) -> bool:
+        return _BUNDLED_PSL(pattern_text).fqdn != ""
