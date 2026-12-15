@@ -25,7 +25,7 @@ app = create_app(
 |---|---|---|
 | `POST /v1/conversations` | `Conversation` in, `ConversationInsights` out. No turns + `audio_uri` → transcribed first. | 200, 400 invalid `Content-Length`, 413 body or audio too large, 422 audio rejected / invalid body, 5xx |
 | `POST /v1/twilio/sms` | Incoming SMS webhook → pipeline. | 200 empty TwiML, 400, 403, 413, 415, 503 |
-| `POST /v1/twilio/recording` | Recording status callback → fetcher → spool → transcriber → pipeline. | 204, 400, 403, 413, 422, 503 |
+| `POST /v1/twilio/recording` | Recording status callback → fetcher → spool → transcriber → pipeline. | 204, 400, 403, 413, 415, 422, 503 |
 | `GET /healthz` | Liveness. | 200 |
 | `GET /readyz` | 200 only after `pipeline.warmup()` succeeded. | 200 / 503 |
 | `GET /metrics` | Prometheus text, default registry (`convintel.telemetry` metrics). | 200 |
@@ -52,7 +52,11 @@ app = create_app(
   The signature is checked before anything else that can fail with 503: the pipeline and the
   recording fetcher are looked up only after it passes, so an unsigned request gets 403 and
   learns nothing about what is configured. The Twilio credentials are the one exception (no
-  signature can be verified without them).
+  signature can be verified without them). Between the two, the signed payload is validated in
+  full (normalization, then `RecordingDuration`), so a malformed payload is a 400 and a too-long
+  recording a 413 whatever is configured; only a valid request can get the 503. Order per
+  request: credentials (503) → content type, size, form (415, 413, 400) → signature (403) →
+  payload (400) → declared duration (413) → pipeline and fetcher (503).
 - **Audio** (`AudioSpool`): `audio_uri` must resolve (symlinks followed) to a regular file inside
   the spool directory, at most 128 MiB and 3600 s by its container header. Twilio recordings are
   also rejected by `RecordingDuration` before any download; a non-finite or negative

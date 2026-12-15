@@ -323,3 +323,35 @@ def test_pipeline_never_sees_the_deleted_recording_path(
 ) -> None:
     assert post(twilio, RECORDING, recording).status_code == 204
     assert pipeline.seen[0].audio_uri is None
+
+
+@pytest.mark.parametrize(
+    ("route", "change", "status"),
+    [
+        (SMS, {"Body": None}, 400),
+        (RECORDING, {"RecordingUrl": "http://api.twilio.com/insecure"}, 400),
+        (RECORDING, {"RecordingDuration": "7200"}, 413),
+    ],
+    ids=["sms_malformed", "recording_malformed", "recording_too_long"],
+)
+def test_signed_payload_is_validated_before_services_are_resolved(
+    client: TestClient,
+    sms: dict[str, str],
+    recording: dict[str, str],
+    route: str,
+    change: dict[str, str | None],
+    status: int,
+) -> None:
+    # Neither a pipeline nor a fetcher: a 503 here would blame the deployment for a bad payload.
+    cast(FastAPI, client.app).state.convintel.pipeline = None
+    params = {**(sms if route == SMS else recording), **change}
+    params = {key: value for key, value in params.items() if value is not None}
+    assert post(client, route, params).status_code == status
+
+
+def test_valid_recording_without_a_pipeline_is_503_before_fetching(
+    twilio: TestClient, fetcher: FakeFetcher, recording: dict[str, str]
+) -> None:
+    cast(FastAPI, twilio.app).state.convintel.pipeline = None
+    assert post(twilio, RECORDING, recording).status_code == 503
+    assert fetcher.calls == 0

@@ -7,7 +7,9 @@ a malformed payload (400). Neither response, span nor log carries a form value.
 The signature is the first thing checked: services that may be missing (pipeline, fetcher) are
 resolved from the state only after it passes, so an unsigned caller cannot learn which parts of
 the deployment are configured. The Twilio credentials are the one check that comes first,
-because verification needs them.
+because verification needs them. Between the two, the signed payload is fully validated
+(normalization, then the declared recording duration): a bad payload is the caller's fault
+(4xx) whatever is configured, and a 503 is kept for requests that would otherwise succeed.
 """
 
 import re
@@ -94,13 +96,13 @@ async def twilio_sms(
 ) -> Response:
     with api_span("api.twilio.sms") as span:
         webhook = await _verified_webhook(request, state, settings)
-        pipeline = get_pipeline(state)
         try:
             conversation = normalize_twilio_sms(webhook, settings=settings)
         except ConvIntelError:
             raise HTTPException(400, "Invalid Twilio SMS payload.") from None
         span.set_attribute("conversation.id", conversation.id)
         span.set_attribute("channel", conversation.channel.value)
+        pipeline = get_pipeline(state)
         await pipeline.analyze(unredacted(conversation))
         return Response(EMPTY_TWIML, media_type="application/xml")
 
@@ -113,15 +115,16 @@ async def twilio_recording(
 ) -> Response:
     with api_span("api.twilio.recording") as span:
         webhook = await _verified_webhook(request, state, settings)
-        pipeline, fetcher, spool = get_pipeline(state), get_fetcher(state), state.spool
         try:
             recording = normalize_twilio_recording(webhook, settings=settings)
         except ConvIntelError:
             raise HTTPException(400, "Invalid Twilio recording payload.") from None
         span.set_attribute("conversation.id", recording.id)
         span.set_attribute("channel", recording.channel.value)
+        spool = state.spool
         # Reject from the declared duration before downloading anything.
         spool.check_duration(float(recording.metadata["audio_duration_s"]))
+        pipeline, fetcher = get_pipeline(state), get_fetcher(state)
         async with fetched_recording(fetcher, recording, spool) as local:
             conversation = await transcribe_spooled(recording, local, spool, state.transcriber)
         # The local copy is gone now; a path to it must not travel downstream.
