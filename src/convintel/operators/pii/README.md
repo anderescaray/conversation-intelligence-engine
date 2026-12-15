@@ -39,10 +39,12 @@ is kept, e.g. order numbers.
   `tldextract.extract()`, which downloads the Public Suffix List on first use and caches it per
   user and venv. `build_analyzer` replaces it with `OfflineEmailRecognizer` (same regex,
   context and score), which checks the domain against the snapshot bundled with the
-  installed tldextract (pinned in `uv.lock`): no URL, no disk cache, the same answer on every
-  machine. The snapshot is parsed when the analyzer is built, so in `warmup()`. Trade-off:
-  a suffix added to the list after that tldextract release is not recognized, so an address
-  under it is not redacted until tldextract is upgraded.
+  installed tldextract: no URL, no disk cache, and the same answer for a given tldextract
+  version (pinned in `uv.lock`; it is a transitive dependency of presidio-analyzer). The
+  recognizer name in Presidio's `recognition_metadata` is `OfflineEmailRecognizer`. The
+  snapshot is parsed when the analyzer is built, so in `warmup()`. Trade-off: a suffix added
+  to the list after that tldextract release is not recognized, so an address under it is not
+  redacted until tldextract is upgraded.
 - The analyzer (spaCy pipeline) is a lock-protected per-process singleton (`get_analyzer`).
   Loading it takes a few seconds.
 - `await redactor.warmup()` loads the analyzer and runs one analysis on a fixed non-PII

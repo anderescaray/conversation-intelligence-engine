@@ -4,7 +4,8 @@ Email: Presidio's `EmailRecognizer` validates each match with `tldextract.extrac
 default extractor downloads the Public Suffix List on first use and caches it per user and venv
 (#47). A request carrying an email would then reach the network, and which list it got would
 depend on the machine. `OfflineEmailRecognizer` validates against the snapshot bundled with the
-installed tldextract (pinned in the lockfile): no URL, no disk cache, same answer everywhere.
+installed tldextract: no URL, no disk cache, and the same answer for a given tldextract version
+(pinned in `uv.lock`, not in `pyproject.toml`: it comes through presidio-analyzer).
 
 Account numbers have no checksum and look like any other long number (order IDs, amounts,
 phone numbers without separators), so the regex alone is not evidence. A match only counts
