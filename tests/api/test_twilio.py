@@ -293,6 +293,7 @@ def test_recording_with_a_nan_header_duration_is_422_after_fetching(
     recording: dict[str, str],
     spool_dir: Path,
     monkeypatch: pytest.MonkeyPatch,
+    spans: InMemorySpanExporter,
 ) -> None:
     # RecordingDuration is valid, so the normalizer passes; the guard runs on the header probe.
     fetched = spool_dir / "RE-synthetic.wav"
@@ -306,6 +307,7 @@ def test_recording_with_a_nan_header_duration_is_422_after_fetching(
     assert not transcriber.calls
     assert not pipeline.seen
     assert not fetched.exists()
+    assert api_span(spans, "api.twilio.recording").status.status_code is StatusCode.ERROR
 
 
 def test_fetched_file_outside_the_spool_is_rejected(
@@ -313,11 +315,16 @@ def test_fetched_file_outside_the_spool_is_rejected(
     transcriber: FakeTranscriber,
     recording: dict[str, str],
     tmp_path: Path,
+    spans: InMemorySpanExporter,
 ) -> None:
     escape = FakeFetcher(lambda spool: write_wav(tmp_path / "escape.wav"))
     with TestClient(make_app(fetcher=escape)) as client:
         response = post(client, RECORDING, recording)
     assert response.status_code == 422
+    # Our fetcher misbehaved, not the caller: the 4xx must not hide the fault from traces.
+    span = api_span(spans, "api.twilio.recording")
+    assert span.status.status_code is StatusCode.ERROR
+    assert (span.attributes or {})["error.type"] == "AudioRejectedError"
     assert not transcriber.calls
     # Cleanup never reaches outside the spool, even for a path the fetcher returned.
     assert (tmp_path / "escape.wav").exists()
@@ -448,6 +455,7 @@ def test_twilio_server_errors_mark_the_span_as_error(
         (RECORDING, TranscriptionError(SECRET), 500),
         (RECORDING, ConvIntelError(SECRET), 500),
         (RECORDING, "malformed", 400),
+        (RECORDING, "unsigned", 403),
     ],
     ids=[
         "sms_operator",
@@ -458,6 +466,7 @@ def test_twilio_server_errors_mark_the_span_as_error(
         "recording_transcription",
         "recording_pipeline",
         "recording_malformed",
+        "recording_unsigned",
     ],
 )
 def test_twilio_failures_leak_nothing(

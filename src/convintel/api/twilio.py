@@ -18,10 +18,11 @@ from urllib.parse import parse_qsl
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
+from convintel.api.audio import AudioRejectedError
 from convintel.api.dependencies import ApiState, State, get_app_settings, get_fetcher, get_pipeline
 from convintel.api.errors import ServiceNotConfiguredError
 from convintel.api.limits import read_capped_body
-from convintel.api.middleware import api_span
+from convintel.api.middleware import api_span, mark_error
 from convintel.api.recordings import fetched_recording
 from convintel.api.routes import transcribe_spooled, unredacted
 from convintel.config import Settings
@@ -125,8 +126,14 @@ async def twilio_recording(
         # Reject from the declared duration before downloading anything.
         spool.check_duration(float(recording.metadata["audio_duration_s"]))
         pipeline, fetcher = get_pipeline(state), get_fetcher(state)
-        async with fetched_recording(fetcher, recording, spool) as local:
-            conversation = await transcribe_spooled(recording, local, spool, state.transcriber)
+        try:
+            async with fetched_recording(fetcher, recording, spool) as local:
+                conversation = await transcribe_spooled(recording, local, spool, state.transcriber)
+        except AudioRejectedError as exc:
+            # Still answered 413/422, but the file came from our own fetcher, not the caller:
+            # the span must show the fault instead of treating it as a client error.
+            mark_error(span, exc)
+            raise
         # The local copy is gone now; a path to it must not travel downstream.
         conversation = conversation.model_copy(update={"audio_uri": None})
         await pipeline.analyze(unredacted(conversation))

@@ -8,6 +8,7 @@ from typing import Any, cast
 import pytest
 from api_support import NOW, SECRET, FakePipeline, FakeTranscriber, write_wav
 from fastapi import FastAPI
+from fastapi import HTTPException as FastAPIHTTPException
 from fastapi.testclient import TestClient
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from opentelemetry.trace import StatusCode
@@ -149,6 +150,8 @@ def test_client_errors_leave_the_span_status_unset(
     ("exc", "expected"),
     [
         (HTTPException(400), True),
+        (FastAPIHTTPException(422), True),
+        (FastAPIHTTPException(503), False),
         (HTTPException(499), True),
         (HTTPException(500), False),
         (HTTPException(503), False),

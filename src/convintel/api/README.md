@@ -53,8 +53,9 @@ app = create_app(
   recording fetcher are looked up only after it passes, so an unsigned request gets 403 and
   learns nothing about what is configured. The Twilio credentials are the one exception (no
   signature can be verified without them). Between the two, the signed payload is validated in
-  full (normalization, then `RecordingDuration`), so a malformed payload is a 400 and a too-long
-  recording a 413 whatever is configured; only a valid request can get the 503. Order per
+  full (normalization, then `RecordingDuration`), so once the credentials are set a malformed
+  payload is a 400 and a too-long recording a 413 whatever else is configured; only a valid
+  request can get the 503 for a missing pipeline or fetcher. Order per
   request: credentials (503) → content type, size, form (415, 413, 400) → signature (403) →
   payload (400) → declared duration (413) → pipeline and fetcher (503).
 - **Audio** (`AudioSpool`): `audio_uri` must resolve (symlinks followed) to a regular file inside
@@ -88,9 +89,10 @@ app = create_app(
   `"²"` and other non-ASCII digits), or sent more than once, gets 400
   `Invalid Content-Length header.` on every route that reads a capped body; a header with no
   value is not treated as absent. A streamed body is checked before each chunk is copied, so
-  the buffer never exceeds the cap; the chunk that crosses it is already in memory (the server
-  read it), so the peak is the cap plus one ASGI chunk, whose size the server bounds, and
-  nothing after that chunk is read.
+  the buffer never exceeds the cap. On rejection the chunk that crosses it is already in memory
+  (the server read it), so the peak is the cap plus that chunk, and nothing after it is read;
+  uvicorn's flow control bounds the chunk size, another ASGI server may not. An accepted body
+  is copied once more to `bytes`, so its peak is about twice its size.
 - **Redaction cannot be skipped from outside**: every conversation reaches the pipeline with
   `redacted=False`, whatever the client, Twilio payload or transcriber set. The pipeline (T10)
   must still redact unconditionally and not branch on the flag; this API guard is only the
@@ -101,10 +103,13 @@ app = create_app(
 
 ## Span status
 
-`api.*` spans follow the OTel HTTP server conventions: a failure answered with a 4xx (an
+`api.*` spans are INTERNAL spans, but they are the only per-request spans (no SERVER span is
+created), so they apply the OTel HTTP server rule: a failure answered with a 4xx (an
 `HTTPException` below 500, or `AudioRejectedError`) is the caller's mistake and leaves the span
 status unset, without `error.type`. Anything else (5xx, unexpected exceptions) sets the status to
-ERROR and `error.type` to the exception's type name, never its message.
+ERROR and `error.type` to the exception's type name, never its message. One exception: on
+`POST /v1/twilio/recording`, an `AudioRejectedError` for the file our own fetcher downloaded
+still answers 413/422, but marks the span ERROR, since the fault is not the caller's.
 
 ## Error mapping
 
