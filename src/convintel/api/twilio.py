@@ -7,7 +7,9 @@ a malformed payload (400). Neither response, span nor log carries a form value.
 The signature is the first thing checked: services that may be missing (pipeline, fetcher) are
 resolved from the state only after it passes, so an unsigned caller cannot learn which parts of
 the deployment are configured. The Twilio credentials are the one check that comes first,
-because verification needs them.
+because verification needs them. Between the two, the signed payload is fully validated
+(normalization, then the declared recording duration): a bad payload is the caller's fault
+(4xx) whatever is configured, and a 503 is kept for requests that would otherwise succeed.
 """
 
 import re
@@ -16,10 +18,11 @@ from urllib.parse import parse_qsl
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
+from convintel.api.audio import AudioRejectedError
 from convintel.api.dependencies import ApiState, State, get_app_settings, get_fetcher, get_pipeline
 from convintel.api.errors import ServiceNotConfiguredError
 from convintel.api.limits import read_capped_body
-from convintel.api.middleware import api_span
+from convintel.api.middleware import api_span, mark_error
 from convintel.api.recordings import fetched_recording
 from convintel.api.routes import transcribe_spooled, unredacted
 from convintel.config import Settings
@@ -94,13 +97,13 @@ async def twilio_sms(
 ) -> Response:
     with api_span("api.twilio.sms") as span:
         webhook = await _verified_webhook(request, state, settings)
-        pipeline = get_pipeline(state)
         try:
             conversation = normalize_twilio_sms(webhook, settings=settings)
         except ConvIntelError:
             raise HTTPException(400, "Invalid Twilio SMS payload.") from None
         span.set_attribute("conversation.id", conversation.id)
         span.set_attribute("channel", conversation.channel.value)
+        pipeline = get_pipeline(state)
         await pipeline.analyze(unredacted(conversation))
         return Response(EMPTY_TWIML, media_type="application/xml")
 
@@ -113,17 +116,24 @@ async def twilio_recording(
 ) -> Response:
     with api_span("api.twilio.recording") as span:
         webhook = await _verified_webhook(request, state, settings)
-        pipeline, fetcher, spool = get_pipeline(state), get_fetcher(state), state.spool
         try:
             recording = normalize_twilio_recording(webhook, settings=settings)
         except ConvIntelError:
             raise HTTPException(400, "Invalid Twilio recording payload.") from None
         span.set_attribute("conversation.id", recording.id)
         span.set_attribute("channel", recording.channel.value)
+        spool = state.spool
         # Reject from the declared duration before downloading anything.
         spool.check_duration(float(recording.metadata["audio_duration_s"]))
-        async with fetched_recording(fetcher, recording, spool) as local:
-            conversation = await transcribe_spooled(recording, local, spool, state.transcriber)
+        pipeline, fetcher = get_pipeline(state), get_fetcher(state)
+        try:
+            async with fetched_recording(fetcher, recording, spool) as local:
+                conversation = await transcribe_spooled(recording, local, spool, state.transcriber)
+        except AudioRejectedError as exc:
+            # Still answered 413/422, but the file came from our own fetcher, not the caller:
+            # the span must show the fault instead of treating it as a client error.
+            mark_error(span, exc)
+            raise
         # The local copy is gone now; a path to it must not travel downstream.
         conversation = conversation.model_copy(update={"audio_uri": None})
         await pipeline.analyze(unredacted(conversation))

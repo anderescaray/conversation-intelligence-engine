@@ -25,7 +25,7 @@ app = create_app(
 |---|---|---|
 | `POST /v1/conversations` | `Conversation` in, `ConversationInsights` out. No turns + `audio_uri` → transcribed first. | 200, 400 invalid `Content-Length`, 413 body or audio too large, 422 audio rejected / invalid body, 5xx |
 | `POST /v1/twilio/sms` | Incoming SMS webhook → pipeline. | 200 empty TwiML, 400, 403, 413, 415, 503 |
-| `POST /v1/twilio/recording` | Recording status callback → fetcher → spool → transcriber → pipeline. | 204, 400, 403, 413, 422, 503 |
+| `POST /v1/twilio/recording` | Recording status callback → fetcher → spool → transcriber → pipeline. | 204, 400, 403, 413, 415, 422, 503 |
 | `GET /healthz` | Liveness. | 200 |
 | `GET /readyz` | 200 only after `pipeline.warmup()` succeeded. | 200 / 503 |
 | `GET /metrics` | Prometheus text, default registry (`convintel.telemetry` metrics). | 200 |
@@ -52,7 +52,12 @@ app = create_app(
   The signature is checked before anything else that can fail with 503: the pipeline and the
   recording fetcher are looked up only after it passes, so an unsigned request gets 403 and
   learns nothing about what is configured. The Twilio credentials are the one exception (no
-  signature can be verified without them).
+  signature can be verified without them). Between the two, the signed payload is validated in
+  full (normalization, then `RecordingDuration`), so once the credentials are set a malformed
+  payload is a 400 and a too-long recording a 413 whatever else is configured; only a valid
+  request can get the 503 for a missing pipeline or fetcher. Order per
+  request: credentials (503) → content type, size, form (415, 413, 400) → signature (403) →
+  payload (400) → declared duration (413) → pipeline and fetcher (503).
 - **Audio** (`AudioSpool`): `audio_uri` must resolve (symlinks followed) to a regular file inside
   the spool directory, at most 128 MiB and 3600 s by its container header. Twilio recordings are
   also rejected by `RecordingDuration` before any download; a non-finite or negative
@@ -83,7 +88,11 @@ app = create_app(
   A `Content-Length` header that is present but not only ASCII digits (empty, signs, spaces,
   `"²"` and other non-ASCII digits), or sent more than once, gets 400
   `Invalid Content-Length header.` on every route that reads a capped body; a header with no
-  value is not treated as absent.
+  value is not treated as absent. A streamed body is checked before each chunk is copied, so
+  the buffer never exceeds the cap. On rejection the chunk that crosses it is already in memory
+  (the server read it), so the peak is the cap plus that chunk, and nothing after it is read;
+  uvicorn's flow control bounds the chunk size, another ASGI server may not. An accepted body
+  is copied once more to `bytes`, so its peak is about twice its size.
 - **Redaction cannot be skipped from outside**: every conversation reaches the pipeline with
   `redacted=False`, whatever the client, Twilio payload or transcriber set. The pipeline (T10)
   must still redact unconditionally and not branch on the flag; this API guard is only the
@@ -92,10 +101,21 @@ app = create_app(
   only `loc` and `type`), logs carry exception type names only, spans `api.*` carry
   `conversation.id`, `channel` and `error.type`.
 
+## Span status
+
+`api.*` spans are INTERNAL spans, but they are the only per-request spans (no SERVER span is
+created), so they apply the OTel HTTP server rule: a failure answered with a 4xx (an
+`HTTPException` below 500, or `AudioRejectedError`) is the caller's mistake and leaves the span
+status unset, without `error.type`. Anything else (5xx, unexpected exceptions) sets the status to
+ERROR and `error.type` to the exception's type name, never its message. One exception: on
+`POST /v1/twilio/recording`, an `AudioRejectedError` for the file our own fetcher downloaded
+still answers 413/422, but marks the span ERROR, since the fault is not the caller's.
+
 ## Error mapping
 
 | Exception | Status | Body `detail` |
 |---|---|---|
+| `AudioRejectedError` | 413 (`too_large`, `too_long`), 422 (other reasons) | Audio rejected. (plus `reason`, a fixed code) |
 | `ServiceNotConfiguredError` | 503 | Service not configured. |
 | `TranscriptionError` | 500 | Transcription failed. |
 | `LLMError` | 502 | An upstream model call failed. |

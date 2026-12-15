@@ -37,9 +37,13 @@ async def read_capped_body(request: Request, limit: int) -> bytes:
             raise HTTPException(413, BODY_TOO_LARGE)
     body = bytearray()
     async for chunk in request.stream():
-        body += chunk
-        if len(body) > limit:
+        # Checked before copying: the buffer never grows past `limit`. On rejection the chunk
+        # that crosses it is already in memory (the server read it), so the peak is `limit` plus
+        # that one chunk, and nothing after it is read. uvicorn's flow control bounds the chunk
+        # size; another ASGI server may not.
+        if len(body) + len(chunk) > limit:
             raise HTTPException(413, BODY_TOO_LARGE)
+        body += chunk
     return bytes(body)
 
 

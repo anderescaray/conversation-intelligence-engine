@@ -14,7 +14,7 @@ from opentelemetry.trace import Span, Status, StatusCode
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from convintel.api.errors import INTERNAL_ERROR
+from convintel.api.errors import INTERNAL_ERROR, is_client_error
 from convintel.telemetry import REQUESTS_TOTAL
 
 UNMATCHED_ROUTE = "unmatched"
@@ -24,16 +24,26 @@ _logger = logging.getLogger(__name__)
 
 @contextmanager
 def api_span(name: str) -> Iterator[Span]:
-    """Span that records only `error.type` on failure, never the exception message."""
+    """Span that records only `error.type` on failure, never the exception message.
+
+    These are the only per-request spans (there is no SERVER span), so they apply the OTel HTTP
+    server rule: a client error (4xx) is the caller's mistake and leaves the span untouched. A
+    route that knows a 4xx hides a fault of its own calls `mark_error` itself.
+    """
     with trace.get_tracer("convintel.api").start_as_current_span(
         name, record_exception=False, set_status_on_exception=False
     ) as span:
         try:
             yield span
         except BaseException as exc:
-            span.set_attribute("error.type", type(exc).__name__)
-            span.set_status(Status(StatusCode.ERROR))
+            if not is_client_error(exc):
+                mark_error(span, exc)
             raise
+
+
+def mark_error(span: Span, exc: BaseException) -> None:
+    span.set_attribute("error.type", type(exc).__name__)
+    span.set_status(Status(StatusCode.ERROR))
 
 
 def _route(scope: Scope) -> str:

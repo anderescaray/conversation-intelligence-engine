@@ -9,6 +9,7 @@ import logging
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException
 
 from convintel.api.audio import AudioRejectedError
 from convintel.errors import ConvIntelError, LLMError, OperatorError, TranscriptionError
@@ -30,6 +31,17 @@ _FAILURES: tuple[tuple[type[ConvIntelError], int, str], ...] = (
     (OperatorError, 500, "Conversation analysis failed."),
     (ConvIntelError, 500, "The request could not be processed."),
 )
+
+
+def is_client_error(exc: BaseException) -> bool:
+    """Whether the handlers answer `exc` with a 4xx (`AudioRejectedError` is 413 or 422).
+
+    Spans use it to follow the OTel HTTP server conventions: a 4xx is the caller's fault, so it
+    leaves the span status unset instead of counting as a server error.
+    """
+    if isinstance(exc, HTTPException):
+        return 400 <= exc.status_code < 500
+    return isinstance(exc, AudioRejectedError)
 
 
 async def _domain_error(request: Request, exc: Exception) -> JSONResponse:
