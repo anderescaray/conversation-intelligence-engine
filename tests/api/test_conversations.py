@@ -88,6 +88,7 @@ def test_body_size_limit_boundary(
 
 
 def test_oversized_body_is_rejected_before_parsing(client: TestClient) -> None:
+    before = requests("413")
     # Not JSON at all: a parser would answer 422, the cap answers 413 first.
     response = client.post(
         ROUTE,
@@ -95,6 +96,7 @@ def test_oversized_body_is_rejected_before_parsing(client: TestClient) -> None:
         headers={"content-type": "application/json"},
     )
     assert response.status_code == 413
+    assert requests("413") == before + 1
 
 
 def test_span_carries_ids_only(client: TestClient, spans: InMemorySpanExporter) -> None:
@@ -169,6 +171,31 @@ def test_overlong_audio_is_413(make_app: Callable[..., FastAPI], spool_dir: Path
         response = client.post(ROUTE, json=chat(turns=[], audio_uri="long.wav"))
     assert response.status_code == 413
     assert response.json()["reason"] == "too_long"
+
+
+def test_oversized_audio_is_413_before_probing_or_transcribing(
+    make_app: Callable[..., FastAPI],
+    pipeline: FakePipeline,
+    transcriber: FakeTranscriber,
+    spool_dir: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    write_wav(spool_dir / "big.wav")
+
+    def probe(_path: Path) -> float:
+        raise AssertionError("an oversized file must not be probed")
+
+    monkeypatch.setattr(audio, "_probe_duration_s", probe)
+    app = make_app()
+    app.state.convintel.spool.max_bytes = 100
+    before = requests("413")
+    with TestClient(app) as client:
+        response = client.post(ROUTE, json=chat(turns=[], audio_uri="big.wav"))
+    assert response.status_code == 413
+    assert response.json() == {"detail": "Audio rejected.", "reason": "too_large"}
+    assert requests("413") == before + 1
+    assert not transcriber.calls
+    assert not pipeline.seen
 
 
 def test_nan_audio_duration_is_422_before_transcribing(

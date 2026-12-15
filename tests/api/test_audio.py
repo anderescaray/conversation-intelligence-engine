@@ -52,10 +52,23 @@ def test_rejects_missing_files_and_directories(spool_dir: Path) -> None:
     assert reason(spool, "dir.wav") == "not_found"
 
 
-def test_rejects_oversized_files_before_probing(spool_dir: Path) -> None:
-    audio = write_wav(spool_dir / "a.wav")
-    spool = AudioSpool(spool_dir, max_bytes=audio.stat().st_size - 1)
-    assert reason(spool, "a.wav") == "too_large"
+def test_rejects_oversized_files_before_probing(
+    spool_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    wav = write_wav(spool_dir / "a.wav")
+    probed: list[Path] = []
+
+    def probe(path: Path) -> float:
+        probed.append(path)
+        return 0.5
+
+    monkeypatch.setattr(audio, "_probe_duration_s", probe)
+    size = wav.stat().st_size
+    assert reason(AudioSpool(spool_dir, max_bytes=size - 1), "a.wav") == "too_large"
+    assert probed == []
+    # Control: at the limit the same file is probed, so the stub above was reachable.
+    assert AudioSpool(spool_dir, max_bytes=size).resolve("a.wav") == wav.resolve()
+    assert probed == [wav.resolve()]
 
 
 def test_rejects_audio_longer_than_the_limit(spool_dir: Path) -> None:
