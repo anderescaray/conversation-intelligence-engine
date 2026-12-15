@@ -1,0 +1,41 @@
+# BuildKit automatically reads `deploy/Dockerfile.dockerignore` when building with
+# `-f deploy/Dockerfile` (requires BuildKit; see PR-4 for adding a root `.dockerignore`).
+# Keeps secrets, local caches, git history, and dev artifacts out of the build context.
+
+.git
+.github
+.venv
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.tfvars
+*.tfstate
+*.tfstate.*
+.terraform/
+.pytest_cache
+.ruff_cache
+.mypy_cache
+.coverage*
+htmlcov/
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+dist/
+build/
+.vscode/
+.idea/
+tests/
+docs/
+infra/
+evals/
+data/
+training/
+scripts/
+var/
+models/
+mlruns/
+mlartifacts/
+deploy/terraform/
