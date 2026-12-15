@@ -21,14 +21,17 @@ async def test_real_small_model_on_jfk_speech(
 ) -> None:
     pytest.importorskip("faster_whisper")
     supplied_path = request.config.getoption("--asr-model-path")
-    path = Path(supplied_path) if supplied_path else ROOT / "models" / "whisper-small"
+    path = Path(supplied_path) if supplied_path else None
     transcriber = WhisperTranscriber(WhisperSettings(model_path=path, device=device, language="en"))
     try:
         await asyncio.to_thread(transcriber._resolve_model)
     except TranscriptionError:
         if supplied_path:
             raise
-        pytest.skip("Provision models/whisper-small explicitly; tests never download weights.")
+        pytest.skip(
+            "Provision the pinned model with provision_command('small'); "
+            "tests never download weights."
+        )
     audio = tmp_path / "jfk-stereo.wav"
     await asyncio.to_thread(
         subprocess.run,

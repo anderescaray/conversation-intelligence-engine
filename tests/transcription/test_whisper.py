@@ -7,6 +7,7 @@ import wave
 from collections.abc import Iterator
 from pathlib import Path
 from types import SimpleNamespace
+from typing import get_args
 from unittest.mock import Mock
 
 import numpy as np
@@ -14,6 +15,7 @@ import pytest
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from opentelemetry.trace import StatusCode
 from prometheus_client import REGISTRY
+from pydantic import ValidationError
 
 from convintel.contracts import Channel, Speaker, Transcriber
 from convintel.errors import TranscriptionError
@@ -64,6 +66,7 @@ def backend(monkeypatch: pytest.MonkeyPatch) -> Mock:
     module = SimpleNamespace(
         WhisperModel=factory,
         download_model=Mock(side_effect=AssertionError("Unexpected model cache access")),
+        snapshot_download=Mock(side_effect=AssertionError("Unexpected model cache access")),
     )
     monkeypatch.setattr(implementation, "_import_backend", Mock(return_value=module))
     return factory
@@ -199,30 +202,131 @@ async def test_model_is_lazy_and_cached(audio: Path, model_path: Path, backend: 
     assert backend.call_count == 1
 
 
-async def test_cache_resolution_is_offline(
-    audio: Path, model_path: Path, backend: Mock, monkeypatch: pytest.MonkeyPatch
+PINNED_SMALL = "536b0662742c02347bc0e980a01041f333bce120"
+SMALL_FILES = ["config.json", "model.bin", "tokenizer.json", "vocabulary.txt"]
+README = Path(implementation.__file__).with_name("README.md")
+
+
+@pytest.fixture
+def snapshot(tmp_path: Path) -> Path:
+    path = tmp_path / "hub" / "snapshots" / PINNED_SMALL
+    path.mkdir(parents=True)
+    for name in SMALL_FILES:
+        (path / name).write_text("synthetic model placeholder", encoding="utf-8")
+    return path
+
+
+def use_cache(
+    monkeypatch: pytest.MonkeyPatch, found: Path | None = None, error: Exception | None = None
+) -> Mock:
+    """Fake the HF cache lookup; the old `refs/main` resolver returns the same snapshot."""
+    resolver = Mock(return_value=str(found), side_effect=error)
+    module = implementation._import_backend("huggingface_hub")
+    monkeypatch.setattr(module, "snapshot_download", resolver)
+    if found is not None:
+        monkeypatch.setattr(module, "download_model", Mock(return_value=str(found)))
+    return resolver
+
+
+async def test_default_model_loads_the_pinned_commit_from_the_local_cache(
+    audio: Path, snapshot: Path, backend: Mock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    resolver = Mock(return_value=str(model_path))
-    monkeypatch.setattr(
-        implementation._import_backend("faster_whisper.utils"), "download_model", resolver
-    )
-    await WhisperTranscriber(WhisperSettings(model_size="tiny")).transcribe(str(audio), "cached")
+    resolver = use_cache(monkeypatch, found=snapshot)
+    await WhisperTranscriber().transcribe(str(audio), "pinned")
     resolver.assert_called_once_with(
-        "tiny", local_files_only=True, cache_dir=None, use_auth_token=False
+        "Systran/faster-whisper-small",
+        revision=PINNED_SMALL,
+        allow_patterns=SMALL_FILES,
+        local_files_only=True,
+        cache_dir=None,
+        token=False,
     )
+    backend.assert_called_once_with(
+        str(snapshot), device="cpu", compute_type="int8", cpu_threads=4, local_files_only=True
+    )
+
+
+async def test_cache_dir_reaches_the_lookup_and_the_provisioning_command(
+    audio: Path, tmp_path: Path, backend: Mock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    resolver = use_cache(monkeypatch, error=FileNotFoundError("private-path"))
+    cache = tmp_path / "hf cache"
+    with pytest.raises(TranscriptionError) as error:
+        await WhisperTranscriber(WhisperSettings(cache_dir=cache)).transcribe(str(audio), "dir")
+    assert resolver.call_args.kwargs["cache_dir"] == str(cache)
+    assert str(error.value).endswith(f"--cache-dir '{cache}'")
+
+
+@pytest.mark.parametrize(
+    "revision",
+    ["main", PINNED_SMALL[:-1], PINNED_SMALL.upper(), f"{PINNED_SMALL}\n", f"{PINNED_SMALL}0"],
+)
+def test_pin_must_be_a_full_commit_hash(revision: str) -> None:
+    with pytest.raises(ValidationError):
+        implementation.PinnedModel(repo_id="org/model", revision=revision, files=("model.bin",))
+
+
+def test_provisioning_command_downloads_exactly_the_pinned_files() -> None:
+    assert implementation.provision_command("small") == (
+        "uv run --group ml hf download Systran/faster-whisper-small "
+        f"config.json model.bin tokenizer.json vocabulary.txt --revision {PINNED_SMALL}"
+    )
+
+
+def test_readme_documents_the_provisioning_command() -> None:
+    # A whole line, not a substring: a truncated command would match a prefix of the README.
+    lines = README.read_text(encoding="utf-8").splitlines()
+    assert implementation.provision_command("small") in lines
+
+
+@pytest.mark.parametrize("size", ["tiny", "base", "medium", "large-v3", ""])
+def test_unpinned_size_fails_at_construction(size: str) -> None:
+    with pytest.raises(ValidationError):
+        WhisperSettings.model_validate({"model_size": size})
+
+
+def test_accepted_sizes_are_exactly_the_pinned_ones() -> None:
+    annotation = WhisperSettings.model_fields["model_size"].annotation
+    assert set(get_args(annotation)) == set(implementation.PINNED_MODELS)
+
+
+def test_unpinned_size_has_no_provisioning_command() -> None:
+    with pytest.raises(TranscriptionError, match="No pinned revision for ASR model size 'tiny'"):
+        implementation.provision_command("tiny")
 
 
 async def test_missing_cache_is_actionable(
     audio: Path, backend: Mock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(
-        implementation._import_backend("faster_whisper.utils"),
-        "download_model",
-        Mock(side_effect=FileNotFoundError("private-path")),
-    )
-    with pytest.raises(TranscriptionError, match="download_model") as error:
+    use_cache(monkeypatch, error=FileNotFoundError("private-path"))
+    with pytest.raises(TranscriptionError) as error:
         await WhisperTranscriber().transcribe(str(audio), "no-model")
-    assert "private-path" not in str(error.value)
+    message = str(error.value)
+    assert f"Systran/faster-whisper-small@{PINNED_SMALL}" in message
+    assert message.endswith(implementation.provision_command("small"))
+    assert "private-path" not in message
+    assert error.value.__cause__ is None and error.value.__suppress_context__
+    backend.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("missing", "replacement"),
+    [("model.bin", None), ("tokenizer.json", None), ("vocabulary.txt", "vocabulary.json")],
+)
+async def test_incomplete_snapshot_never_reaches_backend(
+    audio: Path,
+    snapshot: Path,
+    backend: Mock,
+    monkeypatch: pytest.MonkeyPatch,
+    missing: str,
+    replacement: str | None,
+) -> None:
+    (snapshot / missing).unlink()
+    if replacement:
+        (snapshot / replacement).write_text("synthetic model placeholder", encoding="utf-8")
+    use_cache(monkeypatch, found=snapshot)
+    with pytest.raises(TranscriptionError, match="provision it with"):
+        await WhisperTranscriber().transcribe(str(audio), "incomplete")
     backend.assert_not_called()
 
 
@@ -243,7 +347,7 @@ async def test_incomplete_model_never_reaches_backend(
     audio: Path, model_path: Path, backend: Mock, missing: str
 ) -> None:
     (model_path / missing).unlink()
-    with pytest.raises(TranscriptionError, match="Download"):
+    with pytest.raises(TranscriptionError, match="model_path are missing or incomplete"):
         await WhisperTranscriber(WhisperSettings(model_path=model_path)).transcribe(
             str(audio), "incomplete"
         )

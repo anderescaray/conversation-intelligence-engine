@@ -1,3 +1,15 @@
-from .whisper import WhisperSettings, WhisperTranscriber
+from .whisper import (
+    PINNED_MODELS,
+    PinnedModel,
+    WhisperSettings,
+    WhisperTranscriber,
+    provision_command,
+)
 
-__all__ = ["WhisperSettings", "WhisperTranscriber"]
+__all__ = [
+    "PINNED_MODELS",
+    "PinnedModel",
+    "WhisperSettings",
+    "WhisperTranscriber",
+    "provision_command",
+]

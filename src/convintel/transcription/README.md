@@ -25,35 +25,56 @@ Options are constructor arguments, grouped in the `WhisperSettings` Pydantic mod
 from pathlib import Path
 from convintel.transcription import WhisperSettings, WhisperTranscriber
 
-transcriber = WhisperTranscriber(WhisperSettings(model_path=Path("models/whisper-small")))
+transcriber = WhisperTranscriber(WhisperSettings())  # small, pinned, from the local HF cache
 conversation = await transcriber.transcribe("/srv/audio/call.wav", "call-001")
 ```
 
 Defaults: `small`, CPU `int8`, four threads, auto-detected language. Options: `model_size`
-(`tiny`, `base`, `small`, `medium`, `large-v3`), `model_path`, `cache_dir`, `device`,
-`cpu_threads`, `language`, `stereo_speakers`. The weights must match `model_size`.
+(`small`), `model_path`, `cache_dir`, `device`,
+`cpu_threads`, `language`, `stereo_speakers`. `model_size` accepts only sizes with a pinned
+revision in `PINNED_MODELS`, today only `small`; any other value fails when `WhisperSettings` is
+constructed. The weights must match `model_size`.
 No global settings or environment variables were added. Follow-up T12:
 **wire WhisperSettings to env** when building the application endpoint/composition.
 
 ## Explicit provisioning: once, before serving
 
-From the root directory, this command **intentionally downloads** the `small` model to the
-known directory `models/whisper-small`, ignored by Git. It is not run from runtime or tests:
+Fetch the pinned revision once, explicitly, before starting the service (T13 runs this in the
+Docker build, with the same `HF_HOME` as the runtime). It is never run from runtime or tests:
 
 ```bash
-uv run --group ml python -c "from faster_whisper.utils import download_model; download_model('small', output_dir='models/whisper-small', use_auth_token=False)"
+uv run --group ml hf download Systran/faster-whisper-small config.json model.bin tokenizer.json vocabulary.txt --revision 536b0662742c02347bc0e980a01041f333bce120
 ```
 
-Pass that path via `WhisperSettings(model_path=Path("models/whisper-small"))`. In
-production, provision and mount the directory read-only before accepting requests.
-If `model_path` is omitted, the model is only looked up in the local cache, never on the Internet.
-
-`model.bin`, `config.json`, `tokenizer.json`, and `vocabulary.json` or `vocabulary.txt` are
-required before constructing the backend. `preprocessor_config.json` is optional: the official
-`small` snapshot does not include it and faster-whisper uses local defaults. The tokenizer is
-mandatory: faster-whisper may try to download it if missing even with `local_files_only=True`.
-Cache lookup and constructor always use local loading; local Hugging Face tokens are not used.
-If required files are missing, a provisioning error is raised.
+- The command is `provision_command("small")`; a unit test keeps this README in sync. With
+  `WhisperSettings.cache_dir` set, the error message adds the matching `--cache-dir`.
+- Revision `536b0662…` is the commit `refs/main` of the local HF cache pointed to, written on
+  2026-10-04 by the provisioning behind the results below. On 2026-12-12 a metadata-only
+  listing confirmed that it is still the repo's `main` and holds exactly these runtime files
+  (plus `.gitattributes` and `README.md`). There is no `preprocessor_config.json`, so
+  faster-whisper uses its local defaults. The four files total about 486 MB, almost all of it
+  `model.bin`.
+- Lookup: `huggingface_hub.snapshot_download(repo, revision=<commit>,
+  allow_patterns=<pinned files>, local_files_only=True, token=False)`. A commit hash is looked
+  up directly under `snapshots/<commit>`, never through `refs/main`, and nothing reaches the
+  Hub. `allow_patterns` limits huggingface_hub's own completeness check to the pinned files.
+  The snapshot **directory** is then passed to `WhisperModel(..., local_files_only=True)`,
+  which does no resolution of its own for a directory.
+- End-to-end check (2026-12-12): on an empty `HF_HOME`, this exact command downloaded
+  486.2 MB in 64.1 s: the four pinned files only, with `model.bin` matching its LFS sha256.
+  The CPU integration test then passed from that cache with all sockets blocked, both with and
+  without `HF_HUB_OFFLINE=1`.
+- If the snapshot or any pinned file is missing, the first transcription fails with
+  `TranscriptionError("ASR model small (<repo>@<commit>) is missing or incomplete in the local
+  Hugging Face cache; provision it with: <command>")`, with no chained cause. A size without
+  a pin is refused; `main` is never resolved.
+- `model_path` overrides the cache, for example with a mounted volume. It is loaded as given;
+  its revision is **not** verified at runtime, and its contents are the operator's
+  responsibility. Verifying them belongs to image build time (T13). Fill it with the same
+  pinned command plus `--local-dir <dir>`. `model.bin`,
+  `config.json`, `tokenizer.json` and `vocabulary.json` or `vocabulary.txt` must be present.
+  Without the tokenizer, faster-whisper would try to download one even with
+  `local_files_only=True`. In production, mount the cache or directory read-only.
 
 ## Audio, roles, and privacy
 
@@ -100,8 +121,10 @@ duration, and RTF. A single test case does not prove the p95 < 0.5 SLO.
 ## Tests and reproducible benchmark
 
 Unit tests generate mono/stereo tones and mock the backend, with blocked sockets, in-memory
-spans, and Prometheus count/sum checks. They also verify lazy imports, missing weights/tokenizer,
-lazy errors, CUDA fallback, and `.env` isolation.
+spans, and Prometheus count/sum checks. They also verify lazy imports, the pinned cache lookup
+(exact arguments, commit-hash validation, unpinned sizes refused, missing or incomplete
+snapshots), the README provisioning command, missing weights/tokenizer, lazy errors, CUDA
+fallback, and `.env` isolation.
 
 Integration tests use the public JFK fixture versioned in `tests/fixtures/audio/jfk.wav`.
 `PROVENANCE.md` documents source, public domain status, conversion, and hashes. `generate.py`
@@ -122,9 +145,10 @@ uv run --group ml pytest -m 'integration and gpu' tests/transcription -s -rs
 ```
 
 Integration tests check turns from both channels and print cold/warm RTF, requested/effective
-device, four threads, and `language=en`. Without `ml`, they are skipped via `pytest.importorskip`;
-without pre-provisioned weights in `models/whisper-small`, they are skipped with an explicit
-reason. `--asr-model-path=/local/path` allows another path; if incomplete, it fails.
+device, four threads, and `language=en`. Without `ml`, they are skipped via `pytest.importorskip`.
+By default they load the pinned `small` from the local HF cache. If it has not been provisioned,
+they are skipped with an explicit reason. `--asr-model-path=/local/path` uses a directory
+instead; if that directory is incomplete, the test fails. Sockets are blocked for the whole run.
 
 ## Real results (2026-10-04)
 

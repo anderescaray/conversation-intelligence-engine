@@ -14,7 +14,9 @@ from convintel.config import get_settings
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
-    parser.addoption("--asr-model-path", help="Preinstalled faster-whisper small model directory")
+    parser.addoption(
+        "--asr-model-path", help="Provisioned small model directory (default: pinned HF cache)"
+    )
 
 
 @pytest.fixture(autouse=True)
