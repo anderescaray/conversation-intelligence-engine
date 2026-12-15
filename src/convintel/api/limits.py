@@ -37,9 +37,12 @@ async def read_capped_body(request: Request, limit: int) -> bytes:
             raise HTTPException(413, BODY_TOO_LARGE)
     body = bytearray()
     async for chunk in request.stream():
-        body += chunk
-        if len(body) > limit:
+        # Checked before copying: the buffer never grows past `limit`. The chunk that crosses it
+        # is already in memory (the server read it), so the peak is `limit` plus one ASGI chunk,
+        # whose size the server bounds; nothing after it is read.
+        if len(body) + len(chunk) > limit:
             raise HTTPException(413, BODY_TOO_LARGE)
+        body += chunk
     return bytes(body)
 
 

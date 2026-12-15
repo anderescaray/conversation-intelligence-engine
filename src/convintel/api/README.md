@@ -83,7 +83,10 @@ app = create_app(
   A `Content-Length` header that is present but not only ASCII digits (empty, signs, spaces,
   `"²"` and other non-ASCII digits), or sent more than once, gets 400
   `Invalid Content-Length header.` on every route that reads a capped body; a header with no
-  value is not treated as absent.
+  value is not treated as absent. A streamed body is checked before each chunk is copied, so
+  the buffer never exceeds the cap; the chunk that crosses it is already in memory (the server
+  read it), so the peak is the cap plus one ASGI chunk, whose size the server bounds, and
+  nothing after that chunk is read.
 - **Redaction cannot be skipped from outside**: every conversation reaches the pipeline with
   `redacted=False`, whatever the client, Twilio payload or transcriber set. The pipeline (T10)
   must still redact unconditionally and not branch on the flag; this API guard is only the
