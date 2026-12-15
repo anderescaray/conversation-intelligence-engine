@@ -1,3 +1,4 @@
+import logging
 import math
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -6,10 +7,22 @@ from urllib.parse import urlencode
 
 import httpx2
 import pytest
-from api_support import ACCOUNT, TOKEN, FakeFetcher, FakePipeline, FakeTranscriber, sign, write_wav
+from api_support import (
+    ACCOUNT,
+    SECRET,
+    TOKEN,
+    FakeFetcher,
+    FakePipeline,
+    FakeTranscriber,
+    sign,
+    write_wav,
+)
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from opentelemetry.sdk.trace import ReadableSpan
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+from opentelemetry.trace import StatusCode
+from prometheus_client import REGISTRY, generate_latest
 from pydantic import SecretStr
 
 from convintel.api import audio
@@ -17,7 +30,7 @@ from convintel.api import twilio as twilio_module
 from convintel.api.twilio import EMPTY_TWIML, MAX_FORM_BYTES
 from convintel.config import Settings
 from convintel.contracts import Conversation
-from convintel.errors import OperatorError, TranscriptionError
+from convintel.errors import ConvIntelError, LLMError, OperatorError, TranscriptionError
 from convintel.ingest.normalizers import normalize_twilio_sms
 
 BASE = "http://testserver"
@@ -61,6 +74,16 @@ def fetcher() -> FakeFetcher:
 def twilio(make_app: Callable[..., FastAPI], fetcher: FakeFetcher) -> Iterator[TestClient]:
     with TestClient(make_app(fetcher=fetcher)) as client:
         yield client
+
+
+def requests(route: str, status: int) -> float:
+    labels = {"route": route, "status": str(status)}
+    return REGISTRY.get_sample_value("convintel_requests_total", labels) or 0.0
+
+
+def api_span(spans: InMemorySpanExporter, name: str) -> ReadableSpan:
+    (span,) = [s for s in spans.get_finished_spans() if s.name == name]
+    return span
 
 
 def post(
@@ -325,6 +348,18 @@ def test_pipeline_never_sees_the_deleted_recording_path(
     assert pipeline.seen[0].audio_uri is None
 
 
+def test_recording_span_carries_ids_only(
+    twilio: TestClient, recording: dict[str, str], spans: InMemorySpanExporter
+) -> None:
+    assert post(twilio, RECORDING, recording).status_code == 204
+    span = api_span(spans, "api.twilio.recording")
+    assert dict(span.attributes or {}) == {
+        "conversation.id": recording["CallSid"],
+        "channel": "voice",
+    }
+    assert span.status.status_code is StatusCode.UNSET
+
+
 @pytest.mark.parametrize(
     ("route", "change", "status"),
     [
@@ -355,3 +390,109 @@ def test_valid_recording_without_a_pipeline_is_503_before_fetching(
     cast(FastAPI, twilio.app).state.convintel.pipeline = None
     assert post(twilio, RECORDING, recording).status_code == 503
     assert fetcher.calls == 0
+
+
+@pytest.mark.parametrize(
+    ("route", "tamper", "status"),
+    [
+        (SMS, None, 200),
+        (SMS, "signature", 403),
+        (SMS, "payload", 400),
+        (RECORDING, None, 204),
+        (RECORDING, "signature", 403),
+        (RECORDING, "too_long", 413),
+    ],
+)
+def test_twilio_requests_are_counted_and_4xx_leave_the_span_unset(
+    twilio: TestClient,
+    sms: dict[str, str],
+    recording: dict[str, str],
+    spans: InMemorySpanExporter,
+    route: str,
+    tamper: str | None,
+    status: int,
+) -> None:
+    params = dict(sms if route == SMS else recording)
+    signature = "bad" if tamper == "signature" else None
+    if tamper == "payload":
+        del params["Body"]
+    if tamper == "too_long":
+        params["RecordingDuration"] = "7200"
+    before = requests(route, status)
+    assert post(twilio, route, params, signature=signature).status_code == status
+    assert requests(route, status) == before + 1
+    span = api_span(spans, "api.twilio." + route.rsplit("/", 1)[1])
+    assert span.status.status_code is StatusCode.UNSET
+    assert "error.type" not in (span.attributes or {})
+
+
+def test_twilio_server_errors_mark_the_span_as_error(
+    client: TestClient, recording: dict[str, str], spans: InMemorySpanExporter
+) -> None:
+    before = requests(RECORDING, 503)
+    assert post(client, RECORDING, recording).status_code == 503
+    assert requests(RECORDING, 503) == before + 1
+    span = api_span(spans, "api.twilio.recording")
+    assert span.status.status_code is StatusCode.ERROR
+    assert (span.attributes or {})["error.type"] == "ServiceNotConfiguredError"
+
+
+@pytest.mark.parametrize(
+    ("route", "failure", "status"),
+    [
+        (SMS, OperatorError("sentiment", f"failed on {SECRET}"), 500),
+        (SMS, LLMError(f"provider said {SECRET}"), 502),
+        (SMS, RuntimeError(SECRET), 500),
+        (SMS, "malformed", 400),
+        (SMS, "unsigned", 403),
+        (RECORDING, TranscriptionError(SECRET), 500),
+        (RECORDING, ConvIntelError(SECRET), 500),
+        (RECORDING, "malformed", 400),
+    ],
+    ids=[
+        "sms_operator",
+        "sms_llm",
+        "sms_unexpected",
+        "sms_malformed",
+        "sms_unsigned",
+        "recording_transcription",
+        "recording_pipeline",
+        "recording_malformed",
+    ],
+)
+def test_twilio_failures_leak_nothing(
+    make_app: Callable[..., FastAPI],
+    pipeline: FakePipeline,
+    fetcher: FakeFetcher,
+    sms: dict[str, str],
+    recording: dict[str, str],
+    spans: InMemorySpanExporter,
+    caplog: pytest.LogCaptureFixture,
+    route: str,
+    failure: Exception | str,
+    status: int,
+) -> None:
+    transcriber = FakeTranscriber()
+    if isinstance(failure, TranscriptionError):
+        transcriber.error = failure
+    elif isinstance(failure, Exception):
+        pipeline.error = failure
+    # The marker rides in a signed form value on every case, and in the error message on most.
+    params = {**sms, "Body": f"My card ends 4242. {SECRET}"} if route == SMS else dict(recording)
+    if route == RECORDING:
+        params["RecordingUrl"] += f"?note={SECRET}" if failure != "malformed" else ""
+    if failure == "malformed":
+        params["MessageSid" if route == SMS else "RecordingUrl"] = SECRET
+    caplog.set_level(logging.DEBUG)
+    with TestClient(make_app(fetcher=fetcher, transcriber=transcriber)) as client:
+        response = post(client, route, params, signature="bad" if failure == "unsigned" else None)
+    assert response.status_code == status
+
+    assert SECRET not in response.text
+    for record in caplog.records:
+        assert SECRET not in record.getMessage()
+        assert record.exc_info is None
+    for span in spans.get_finished_spans():
+        assert SECRET not in str(dict(span.attributes or {}))
+        assert not span.events
+    assert SECRET not in generate_latest(REGISTRY).decode()

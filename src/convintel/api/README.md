@@ -110,6 +110,7 @@ ERROR and `error.type` to the exception's type name, never its message.
 
 | Exception | Status | Body `detail` |
 |---|---|---|
+| `AudioRejectedError` | 413 (`too_large`, `too_long`), 422 (other reasons) | Audio rejected. (plus `reason`, a fixed code) |
 | `ServiceNotConfiguredError` | 503 | Service not configured. |
 | `TranscriptionError` | 500 | Transcription failed. |
 | `LLMError` | 502 | An upstream model call failed. |
