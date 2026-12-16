@@ -1,0 +1,31 @@
+# Copy to terraform.tfvars (gitignored by deploy/terraform/.gitignore) and fill in non-secret values.
+# NEVER put API keys, DB passwords, or Twilio auth tokens here; populate them in Secret Manager.
+
+project_id                   = "your-gcp-project-id"
+region                       = "europe-west4"
+environment                  = "staging"
+api_image                    = "europe-west4-docker.pkg.dev/your-gcp-project-id/convintel-staging-images/convintel@sha256:REPLACE_ME"
+enable_async_worker          = true
+enable_database              = true
+worker_enable_gpu            = false
+api_min_instances            = 0
+api_max_instances            = 5
+worker_max_instances         = 5
+allow_unauthenticated_api    = false
+public_base_url              = "https://api-staging.example.com"
+phoenix_collector_endpoint   = "https://phoenix-staging-internal.a.run.app"
+twilio_account_sid           = "AC00000000000000000000000000000000"
+llm_provider                 = "anthropic"
+llm_model                    = "claude-haiku-4-5"
+pipeline_version             = "0.1.0"
+# Pin numeric Secret Manager versions in prod (e.g. "1") so rollbacks stay reproducible.
+anthropic_api_key_version    = "1"
+twilio_auth_token_version    = "1"
+database_url_version         = "1"
+# Use db-custom-1-3840 or larger in prod (shared-core tiers are blocked by precondition in prod).
+sql_tier                     = "db-g1-small"
+sql_backup_retention_days    = 7
+sql_deletion_protection      = true
+github_repository            = "anderescaray/conversation-intelligence-engine"
+github_repository_id         = "000000000"
+github_repository_owner_id   = "000000000"
