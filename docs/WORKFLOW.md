@@ -1,25 +1,29 @@
-# Multi-agent workflow (Claude Code + Devin + Pi + Cursor)
+# Multi-agent workflow
 
 ## Roles
 
 - **You (tech lead):** own the contracts, write task briefs, review every PR, merge, integrate.
 - **Agents (implementers):** one task per branch, one PR per task (see Stacked PRs), never merge.
-  - **Claude Code** (Pro plan) and **Pi** run locally, each in its own git worktree.
-  - **Devin** runs in its own cloud environment and pushes its branch and PR itself.
-  - **Cursor** is for interactive review and small fixes you drive; it owns no lane.
+  - **Claude Code**, **Codex** and **Gemini** run locally, each task in its own git worktree.
+    Agents are not tied to a lane: the PR's `Agent:` field records who did the work.
+- **Reviewers:** a different agent, or a separate read-only session of the same one. They never
+  edit the branch they review (see Independent review).
+
+Earlier rounds also used Devin (T05 and T01, #13 and #16, and the first T06 commits) and Cursor
+(reviews, for example #44 and #53). Neither is active now.
 
 ## One task = one branch = one agent (see Stacked PRs)
 
 1. Pick a task from `docs/tasks/` (and its GitHub issue) whose dependencies are merged.
 2. Create the branch named after the task: `lane-c/T03-intent-classifier`.
-   - **Local agents:** `git worktree add ../cie-T03 -b lane-c/T03-intent-classifier origin/main`
-     and start the agent inside that worktree.
-   - **Devin:** start a session on the repo and give it the branch name in the kickoff prompt.
-3. Choose the agent (see `docs/PLAN.md`) and send the kickoff prompt below.
+   `git worktree add ../cie-T03 -b lane-c/T03-intent-classifier origin/main`, and start the agent
+   inside that worktree.
+3. Choose the agent and send the kickoff prompt below.
 4. **Check that the agent actually started.** A freshly launched TUI can leave the prompt sitting
    unsubmitted. Glance at each session after launch.
 5. Let it work. Steer when it drifts out of scope.
-6. The agent opens a draft PR that references the issue. You review with the checklist below.
+6. The agent opens a draft PR that references the issue and posts its report as a PR comment.
+7. Get an independent review, let the author answer it, then review with the checklist below.
 
 ### Kickoff prompt (same for every agent)
 
@@ -31,10 +35,32 @@ When all acceptance criteria pass, open a draft PR using the template.
 List any assumptions at the top of the PR description.
 ```
 
+## Evidence the author provides
+
+- **Hand mutations.** Commit first. Write in the commit body which tests should fail, break the
+  code, run the tests, restore the file and record the result, wrong predictions included
+  (for example #60 and #63).
+- **Paid experiments are pre-registered.** The pass criterion and the prediction are committed
+  before the first paid call, the run has a cost cap, and the criterion is not changed afterwards
+  (for example #57 and #62).
+- **What was not verified** is stated in the PR and in the report.
+
+## Independent review
+
+It takes one of two forms:
+
+- **On the PR:** another agent checks the claims against the code and posts its verdict with
+  `gh pr review N --comment` (for example #60 and #62). The author answers each finding with a
+  commit or a reason, and the reviewer checks again.
+- **Before the report:** the author launches a separate read-only agent that tries to break the
+  change, and lists its findings and what was done about them in the report (for example #69 and
+  #71). This leaves no review on the PR, so the report is the only record.
+
+A finding that the human accepts instead of fixing needs a written decision on the PR (see #53).
+
 ## Bake-off (compare agents on the same task)
 
-For T03, fan the same prompt out to **Pi** and **Claude Code** in two worktrees
-(`lane-c/T03-pi`, `lane-c/T03-cc`). Compare them on:
+Fan the same prompt out to two agents in two worktrees and compare them on:
 
 | Criterion | How to measure |
 |---|---|
@@ -47,6 +73,8 @@ For T03, fan the same prompt out to **Pi** and **Claude Code** in two worktrees
 Merge the winner. Record the comparison in `docs/LOG.md`, because it makes good README material.
 
 ## Pi specifics
+
+These apply whenever Pi is used.
 
 - Uses the Anthropic API key. Give it only the keys it needs (never cloud admin credentials).
 - Pi reads `AGENTS.md` automatically and keeps plans in files (`PLAN.md` / `TODO.md`), not in a hidden mode.
@@ -62,20 +90,6 @@ Merge the winner. Record the comparison in `docs/LOG.md`, because it makes good 
 - If AGENTS.md is not picked up (older version, Bedrock/Vertex, feature flags unavailable),
   check "Project instructions" in `/config`. As a last resort, create a one-line `CLAUDE.md`
   containing `@AGENTS.md`.
-
-## Devin specifics
-
-- Works in its own cloud machine, not in a local worktree: it clones the repo, creates the branch
-  and opens the PR itself.
-- Point it at `AGENTS.md` and the task brief in the kickoff prompt, and give it the exact branch name.
-- It cannot reach your local docker compose stack, so integration tests that need it are run by
-  you on the PR branch.
-- Review its PRs exactly like any other agent's.
-
-## Cursor specifics
-
-- Reads `AGENTS.md`. Use it to read, review and make small edits on a PR branch you have checked out.
-- It is not assigned a lane; if a fix grows beyond a few lines, hand it back to the lane's agent.
 
 ## Review checklist (you, on every PR)
 
@@ -103,10 +117,11 @@ bottom-up with squash (rebasing the remaining PRs onto `origin/main` after each 
 
 - **Author agent:** besides pushing to its branch and opening its draft PR, it posts only one
   report per round of work, as a comment on its own PR (`gh pr comment N --body-file <file>`).
-- **Reviewer agent:** posts its review on the PR with `gh pr review N --comment` and never
-  approves: approving is the human's decision. It does nothing else on GitHub.
+- **Reviewer agent:** posts its review on the PR with `gh pr review N --comment`, never
+  `--approve` or `--request-changes`: approving is the human's decision. It does nothing else on
+  GitHub.
 
 ## Logging what you learn
 
 Keep `docs/LOG.md` as a dated engineering journal: decisions, agent failures, surprises,
-numbers. It feeds the README's "How I built this" section.
+numbers. It feeds the README's "How it was built" section.
