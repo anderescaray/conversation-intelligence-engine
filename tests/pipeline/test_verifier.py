@@ -450,9 +450,8 @@ async def test_our_code_never_emits_the_reasoning(
 ) -> None:
     """Our spans, logs, errors and insights never carry `reasoning`.
 
-    This does not cover OpenInference's LangChain auto-instrumentation (not installed here),
-    which records LLM inputs and outputs, `reasoning` and the repair message included, until
-    OPENINFERENCE_HIDE_* is enabled in production (T13).
+    OpenInference's LangChain auto-instrumentation is not installed here;
+    `test_trace_payloads.py` covers its spans.
     """
     caplog.set_level(logging.DEBUG)
     # A failed then a successful verification: the repair path logs, the failure path errors.

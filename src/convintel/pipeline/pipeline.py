@@ -1,7 +1,7 @@
 """The conversation pipeline: redact, analyze in a graph, aggregate.
 
 PII redaction runs here, outside the graph and always, whatever the incoming conversation
-claims: the graph's node inputs are recorded on spans, and a caller's ``redacted`` flag is a
+claims: the graph's node inputs can be recorded on spans, and a caller's ``redacted`` flag is a
 claim, not a proof. A redaction failure stops the analysis (fail closed); every other
 operator fails open inside the graph.
 """

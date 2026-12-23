@@ -6,12 +6,16 @@
 module, a fraction of a cent. Every name, number and address below is fictitious.
 
 Spans are captured with `telemetry.setup()` itself (global provider and LangChain
-instrumentation, inputs and outputs recorded as in production), exporting to memory.
+instrumentation, LLM payloads hidden as in production), exporting to memory. Hidden payloads
+cannot show that redaction works, so the conversation is also checked where it enters the graph:
+nodes and LLM calls read nothing else.
 """
 
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from types import SimpleNamespace
+from typing import Any
 
 import pytest
 import pytest_asyncio
@@ -23,6 +27,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 from convintel.config import Settings
 from convintel.contracts import Channel, Conversation, ConversationInsights, Speaker, Turn
 from convintel.pipeline.factory import build_pipeline
+from convintel.pipeline.pipeline import Pipeline
 from convintel.telemetry import setup, tracing
 
 pytestmark = [pytest.mark.integration, pytest.mark.asyncio(loop_scope="module")]
@@ -67,6 +72,7 @@ CONVERSATION = Conversation(
 @dataclass(frozen=True)
 class Run:
     insights: ConversationInsights
+    graph_input: Conversation
     spans: tuple[ReadableSpan, ...]
 
 
@@ -79,11 +85,25 @@ def _capture_spans() -> InMemorySpanExporter:
     """
     exporter = InMemorySpanExporter()
     already_set_up = tracing._provider is not None  # pyright: ignore[reportPrivateUsage]
-    provider = setup(settings=Settings(), exporter=exporter)
+    # Explicit, so a local `.env` that shows payloads does not change what is tested.
+    provider = setup(settings=Settings(telemetry_hide_llm_payloads=True), exporter=exporter)
     if already_set_up:
         provider.add_span_processor(SimpleSpanProcessor(exporter))
     assert trace.get_tracer_provider() is provider
     return exporter
+
+
+def _record_graph_input(pipeline: Pipeline) -> list[Conversation]:
+    """Keeps the conversation handed to the compiled graph, which still runs unchanged."""
+    graph = pipeline._graph  # pyright: ignore[reportPrivateUsage]
+    seen: list[Conversation] = []
+
+    async def ainvoke(state: Any) -> Any:
+        seen.append(state["redacted_conversation"])
+        return await graph.ainvoke(state)
+
+    pipeline._graph = SimpleNamespace(ainvoke=ainvoke)  # pyright: ignore[reportPrivateUsage]
+    return seen
 
 
 @pytest_asyncio.fixture(scope="module", loop_scope="module")
@@ -94,9 +114,11 @@ async def run() -> Run:
     pipeline = build_pipeline(Settings())
 
     await pipeline.warmup()
+    graph_inputs = _record_graph_input(pipeline)
     insights = await pipeline.analyze(CONVERSATION)
 
-    return Run(insights, exporter.get_finished_spans())
+    (graph_input,) = graph_inputs
+    return Run(insights, graph_input, exporter.get_finished_spans())
 
 
 def _texts(span: ReadableSpan) -> Iterator[str]:
@@ -146,11 +168,26 @@ async def test_the_real_pipeline_analyzes_a_conversation(
     assert insights.total_latency_ms > 0
 
 
+async def test_the_graph_only_receives_the_redacted_conversation(run: Run) -> None:
+    text = run.graph_input.text
+    assert [value for value in PLANTED_VALUES if value in text] == []
+    assert "<EMAIL_ADDRESS>" in text
+
+
 async def test_no_planted_pii_reaches_telemetry(run: Run) -> None:
     exported = [text for span in run.spans for text in _texts(span)]
     assert sorted({value for value in PLANTED_VALUES for text in exported if value in text}) == []
-    # Not vacuous: span content is captured, it just holds the redacted text.
-    assert any("<EMAIL_ADDRESS>" in text for text in exported)
+    # Not even the redacted text, and not vacuous: the LLM call was captured, payload masked.
+    assert not any("<EMAIL_ADDRESS>" in text for text in exported)
+    llm_calls = [
+        attributes
+        for span in run.spans
+        if (attributes := span.attributes or {}).get("openinference.span.kind") == "LLM"
+    ]
+    assert llm_calls
+    for attributes in llm_calls:
+        assert attributes["input.value"] == attributes["output.value"] == "__REDACTED__"
+        assert attributes["llm.model_name"]
     (root,) = (span for span in run.spans if span.name == "pipeline.analyze")
     assert root.context is not None
     assert format(root.context.trace_id, "032x") == run.insights.trace_id

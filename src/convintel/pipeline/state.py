@@ -2,8 +2,9 @@
 
 The graph only ever holds the *redacted* conversation. PII redaction runs in
 ``Pipeline.analyze()`` before the graph is invoked, because OpenInference's
-LangChain instrumentation records each node's input state on its span: an
-unredacted conversation in the state would be exported to the trace backend.
+LangChain instrumentation can record each node's input state on its span
+(``TELEMETRY_HIDE_LLM_PAYLOADS=false``): an unredacted conversation in the state
+would be exported to the trace backend.
 """
 
 import operator

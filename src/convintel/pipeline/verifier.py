@@ -15,10 +15,10 @@ Outcomes (``convintel_intent_verifier_invocations_total{outcome}``):
 
 The model's ``reasoning`` exists only to make it think before choosing. Our code drops it as soon
 as the answer is parsed and never emits it: not on our spans, logs, errors or the insights.
-OpenInference's LangChain auto-instrumentation is another matter: it records the LLM call's inputs
-and outputs on its own spans, including the redacted conversation, ``reasoning`` and, on a repair,
-the client's repair message that quotes the previous answer. That is the same known exposure as the
-summary call (redacted text only) until ``OPENINFERENCE_HIDE_*`` is enabled in production (T13).
+OpenInference's LangChain auto-instrumentation opens its own spans for the LLM call; by default
+``telemetry.setup()`` keeps every payload off them. With ``TELEMETRY_HIDE_LLM_PAYLOADS=false`` they
+carry the redacted conversation, ``reasoning`` and, on a repair, the client's repair message that
+quotes the previous answer.
 """
 
 import hashlib

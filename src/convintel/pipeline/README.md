@@ -93,12 +93,13 @@ operator from `traced()`, and `operator.<name>.warmup` spans at startup. The ver
 included.
 
 Our code puts no conversation text, `reasoning` or PII in spans, logs or errors. OpenInference's
-LangChain auto-instrumentation (`telemetry.setup()`) does record every LLM call's inputs and
-outputs on its own spans: for the summary and the verifier that is the redacted conversation,
-the model's answer (the verifier's `reasoning` included) and, on a repair, the client's repair
-message, which quotes the previous answer. This is a known exposure of redacted text only (PII
-never reaches the graph) until `OPENINFERENCE_HIDE_*` is enabled in production, the planned T13
-follow-up.
+LangChain auto-instrumentation (`telemetry.setup()`) opens its own spans for the graph, its nodes
+and every LLM call. By default (`TELEMETRY_HIDE_LLM_PAYLOADS=true`) they carry the model, token
+counts, timings and exception types, and no payload: no conversation, prompt, summary,
+`reasoning`, repair message or error message. `tests/pipeline/test_trace_payloads.py` checks it on
+every exported span. With `false`, for local debugging, they carry all of that; the conversation
+is still the redacted one, because redaction runs before the graph. See
+[`infra/README.md`](../../../infra/README.md#llm-payloads-in-traces).
 
 ## Tests
 
@@ -106,8 +107,9 @@ Unit tests (`tests/pipeline/`, fake operators, no models or network) run with `u
 
 The end-to-end test, `tests/pipeline/test_pipeline_integration.py`, runs the production
 pipeline on a synthetic conversation with planted PII and the production telemetry
-(`telemetry.setup()` with an in-memory exporter). It checks the insights and that no planted
-value reaches any span. It needs:
+(`telemetry.setup()` with an in-memory exporter and payloads hidden). It checks the insights,
+that the graph receives the redacted conversation, and that neither a planted value nor the
+redacted text reaches any span. It needs:
 
 - the stack up: `docker compose -f infra/docker-compose.yml up -d`, with MLflow serving
   `intent-classifier@champion` (see `training/intent/README.md`);
