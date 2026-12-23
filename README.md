@@ -156,6 +156,22 @@ curl -s -H 'Content-Type: application/json' \
 
 Each request costs about $0.002 in API usage. Explore the API at <http://localhost:8000/docs>, traces at <http://localhost:6006> and dashboards at <http://localhost:3000> (`admin` / `admin`).
 
+## How it was built
+
+I work as the technical lead of a small team of coding agents. I freeze the contracts, write the task briefs, take the decisions, and review and merge every pull request. The agents implement one task each, on separate branches and git worktrees. I wrote parts of the pipeline myself.
+
+Today the agents are Claude Code, Codex and Gemini. Claude Code wrote most of the merged code, Codex wrote the [load tests](https://github.com/anderescaray/conversation-intelligence-engine/pull/66), and Gemini has written documentation and reviewed pull requests from the other two. Earlier, Devin wrote the observability stack and the ingest and transcription code, and Cursor reviewed pull requests.
+
+What keeps the work honest:
+
+- **Agents never approve or merge.** They open draft pull requests, and each round of work ends with a report of what was done and what was not checked.
+- **Reviews try to break the change.** They come from a different agent or from a separate read-only session. In [#60](https://github.com/anderescaray/conversation-intelligence-engine/pull/60), the review found an untested branch and a missed case, and both were fixed before the merge.
+- **Tests are checked by breaking the code on purpose.** The agent writes down which tests should fail, breaks the code, and records what happened. Wrong predictions are recorded too.
+- **Paid experiments are judged by rules fixed in advance.** That is how the [language-model verifier](https://github.com/anderescaray/conversation-intelligence-engine/pull/57) was rejected.
+- **Large changes are split into stacked pull requests**, such as [#36 to #40](https://github.com/anderescaray/conversation-intelligence-engine/pull/36) for the pipeline and [#66 to #68](https://github.com/anderescaray/conversation-intelligence-engine/pull/66) for the load tests.
+
+[#45](https://github.com/anderescaray/conversation-intelligence-engine/pull/45) is a good example of a complete change, from a line noticed in a startup log to the reviewed fix. The working method is in [WORKFLOW.md](docs/WORKFLOW.md) and the engineering log in [LOG.md](docs/LOG.md).
+
 ## License
 
 [MIT](LICENSE)
