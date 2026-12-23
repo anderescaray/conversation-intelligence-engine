@@ -9,6 +9,7 @@ from convintel.config import Settings
 from convintel.errors import ConvIntelError
 from convintel.llm import LLMClient, load_prompt
 from convintel.llm.testing import FakeStructuredChatModel, tool_answer
+from convintel.operators.intent.descriptions import DESCRIPTIONS_VERSIONS, intent_descriptions
 from scripts.synth.audit import description_overlaps
 from scripts.synth.generate import generate_run
 from scripts.synth.judge import JUDGE_TAXONOMY, reviewable
@@ -86,6 +87,11 @@ def test_guide_descriptions_are_the_code_taxonomy() -> None:
     assert len(listed) == 15 and set(CONFUSABLE_FAMILIES) <= set(listed)
     assert all(INTENT_DESCRIPTIONS_V2[name] == text for name, text in listed.items())
     assert "PIN" in listed["get_physical_card"]
+
+
+def test_taxonomy_is_the_verifier_descriptions_and_not_a_copy() -> None:
+    assert set(DESCRIPTIONS) == set(DESCRIPTIONS_VERSIONS)
+    assert all(DESCRIPTIONS[v] is intent_descriptions(v) for v in DESCRIPTIONS_VERSIONS)
 
 
 def test_taxonomy_v2_changes_only_audited_descriptions_and_is_bound_to_judge_v3() -> None:

@@ -1,5 +1,6 @@
 import argparse
 import csv
+from collections.abc import Mapping
 from pathlib import Path
 
 from pydantic import BaseModel
@@ -50,7 +51,7 @@ def _grams(text: str, size: int) -> set[tuple[str, ...]]:
 
 
 def description_overlaps(
-    descriptions: dict[str, str], utterances: list[str], ngram: int = 6
+    descriptions: Mapping[str, str], utterances: list[str], ngram: int = 6
 ) -> tuple[list[str], dict[str, int]]:
     """Intents whose description contains a whole utterance or shares an n-gram with one.
 
