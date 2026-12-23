@@ -1,89 +1,89 @@
-# T06: conversaciones sintéticas de evaluación
+# T06: synthetic evaluation conversations
 
-## Estado y alcance
+## Status and scope
 
-El objetivo de `golden-v1` es **150 conversaciones en inglés: 100 chat y 50 voz**, con
-los 77 intents de Banking77. Hay 73 intents con dos ejemplos y cuatro con uno; cada intent
-aparece al menos una vez en chat. No hay cobertura completa intent × canal.
+The target for `golden-v1` is **150 conversations in English: 100 chat and 50 voice**, covering
+the 77 Banking77 intents. There are 73 intents with two examples and four with one; every intent
+appears at least once in chat. There is no full intent × channel coverage.
 
-Los artefactos en `data/synthetic/candidates/` son **candidatos**, no un golden set.
-`golden-v1` solo se exporta cuando las 150 muestras cumplen las cuotas, superan el juez y tienen
-aprobación humana vigente. El revisor es **Ander**, no el agente de código ni otro LLM. El piloto y la
-revisión humana son puertas explícitas: generar el resto requiere el OK del usuario.
+The artifacts in `data/synthetic/candidates/` are **candidates**, not a golden set.
+`golden-v1` is exported only when all 150 samples meet the quotas, pass the judge and have a
+current human approval. The reviewer is **Ander**, not the coding agent or another LLM. The pilot and the
+human review are explicit gates: generating the rest requires the user's OK.
 
-Esta entrega es solo evaluación. No implementa splits sintéticos train/dev ni entrenamiento;
-T03 entrena con Banking77 real. Tampoco implementa el eval runner/CI gate de T11.
+This delivery is evaluation only. It does not implement synthetic train/dev splits or training;
+T03 trains on the real Banking77. Nor does it implement the T11 eval runner/CI gate.
 
-## Generación label-first
+## Label-first generation
 
-El generador **3.4.0 / esquema 3** usa `prompts/synthetic/v5.yaml` y `prompts/synthetic_judge/v4.yaml`, que
-comparten la guía de etiquetado v2 (sección «Generador 3.4»); el juez es `claude-sonnet-5-5`, que pasa la
-puerta v3 (26/26 dos veces), y el generador sigue siendo Haiku.
-El generador **3.3.0 / esquema 3** usaba el plan de escenarios v4 con la taxonomía v2, `prompts/synthetic/v4.yaml`
-y `prompts/synthetic_judge/v3.yaml`, que comparten la guía de etiquetado v1 (sección «Generador 3.3»).
-El generador **3.2.0** usaba el **plan de escenarios v4** (abajo), `prompts/synthetic/v3.yaml`
-(salida estructurada por turno contra un esqueleto construido por código) y el juez ciego
-`prompts/synthetic_judge/v2.yaml`. Ni 3.1 ni 3.2 cambian prompts, así que la puerta de controles
-del juez sigue vigente. El generador 3.1.0 usaba el plan v3 y el 3.0.0, el plan v2.
-Los prompts `synthetic/v1`, `synthetic/v2`, `synthetic_judge/v1` y los pilotos v1, v1.1 y v2 son
-históricos e inmutables. El lector conserva sus campos y hashes originales, pero no son elegibles
-para revisión ni golden. No hay conversión implícita de etiquetas.
+Generator **3.4.0 / schema 3** uses `prompts/synthetic/v5.yaml` and `prompts/synthetic_judge/v4.yaml`, which
+share labeling guide v2 (section "Generator 3.4"); the judge is `claude-sonnet-5-5`, which passes
+gate v3 (26/26 twice), and the generator is still Haiku.
+Generator **3.3.0 / schema 3** used scenario plan v4 with taxonomy v2, `prompts/synthetic/v4.yaml`
+and `prompts/synthetic_judge/v3.yaml`, which share labeling guide v1 (section "Generator 3.3").
+Generator **3.2.0** used **scenario plan v4** (below), `prompts/synthetic/v3.yaml`
+(per-turn structured output against a skeleton built by code) and the blind judge
+`prompts/synthetic_judge/v2.yaml`. Neither 3.1 nor 3.2 changes prompts, so the judge's control
+gate remains valid. Generator 3.1.0 used plan v3 and 3.0.0 used plan v2.
+The prompts `synthetic/v1`, `synthetic/v2`, `synthetic_judge/v1` and the pilots v1, v1.1 and v2 are
+historical and immutable. The reader preserves their original fields and hashes, but they are not eligible
+for review or golden. There is no implicit label conversion.
 
-**IDs de escenario.** El prefijo identifica el **plan de escenarios**, no la versión del generador
-(que queda en `run.json` y en `provenance`). Los pilotos del generador 3.0.0 usan el plan v2 y
-conservan `synth-v2-<seed>-<index>`, para compararse sobre los mismos escenarios. El plan v3 cambia
-etiquetas y PII, así que sus muestras usan `synth-v3-<seed>-<index>`: un mismo índice no es el mismo
-escenario en ambos planes. El plan v4 (generador 3.2) usa `synth-v4-<seed>-<index>`.
-`scenarios.legacy_scenarios(seed)` reproduce el plan v2 y `scenarios(seed, plan=3)` el plan v3; los
-tests comprueban que coinciden con los candidatos guardados de cada piloto.
+**Scenario IDs.** The prefix identifies the **scenario plan**, not the generator version
+(which is recorded in `run.json` and in `provenance`). The generator 3.0.0 pilots use plan v2 and
+keep `synth-v2-<seed>-<index>`, so that they can be compared on the same scenarios. Plan v3 changes
+labels and PII, so its samples use `synth-v3-<seed>-<index>`: the same index is not the same
+scenario in both plans. Plan v4 (generator 3.2) uses `synth-v4-<seed>-<index>`.
+`scenarios.legacy_scenarios(seed)` reproduces plan v2 and `scenarios(seed, plan=3)` plan v3; the
+tests check that they match the stored candidates of each pilot.
 
-`scripts.synth.scenarios` construye todo el plan de 150 escenarios antes de invocar al LLM.
-Cada intent tiene una definición breve, escrita en código en `INTENT_DESCRIPTIONS`, almacenada
-con la muestra y enviada al generador y al juez. Son definiciones operativas revisables, no
-utterances ni definiciones supuestamente oficiales de Banking77.
+`scripts.synth.scenarios` builds the whole plan of 150 scenarios before calling the LLM.
+Each intent has a short definition, written in code in `INTENT_DESCRIPTIONS`, stored
+with the sample and sent to the generator and the judge. They are reviewable operational definitions, not
+utterances or supposedly official Banking77 definitions.
 
-### Planes de escenarios v3 (generador 3.1) y v4 (generador 3.2): plausibilidad por intent
+### Scenario plans v3 (generator 3.1) and v4 (generator 3.2): plausibility per intent
 
-`scripts/synth/plausibility.py` clasifica explícitamente los 77 intents (un test exige cobertura
-exacta) en **tipo** y **familia de PII**. Solo se muestrea dentro de estas reglas, de modo que el
-generador nunca recibe un objetivo contradictorio; `ScenarioV3` las vuelve a validar.
+`scripts/synth/plausibility.py` explicitly classifies the 77 intents (a test requires exact
+coverage) by **kind** and **PII family**. Sampling happens only within these rules, so the
+generator never receives a contradictory target; `ScenarioV3` validates them again.
 
-| Tipo (intents) | Escalación | Inicio | Final si resuelto | Final si no resuelto |
+| Kind (intents) | Escalation | Start | End if resolved | End if unresolved |
 | --- | --- | --- | --- | --- |
-| info (22): preguntas de producto o política | nunca | v3: neutral:positivo 4:1 · **v4: neutral** | v3: positivo:neutral 1:1 · **v4: positivo** | v3: neutral:negativo 3:2 · **v4: no existe** |
-| problem (37): algo ha fallado | sí | negativo:neutral 3:1 | positivo:neutral 4:1 | negativo:neutral 7:3 |
-| request (18): el cliente pide una acción | sí | neutral:negativo:positivo 6:3:1 | positivo:neutral 3:1 | negativo:neutral 1:1 |
+| info (22): product or policy questions | never | v3: neutral:positive 4:1 · **v4: neutral** | v3: positive:neutral 1:1 · **v4: positive** | v3: neutral:negative 3:2 · **v4: does not exist** |
+| problem (37): something has failed | yes | negative:neutral 3:1 | positive:neutral 4:1 | negative:neutral 7:3 |
+| request (18): the customer asks for an action | yes | neutral:negative:positive 6:3:1 | positive:neutral 3:1 | negative:neutral 1:1 |
 
-Las escalaciones empiezan siempre negativas y, si no se resuelven, terminan negativas. Los tres
-casos neutral→positivo sin resolver se asignan a info/request en v3 y solo a request en v4, nunca
-con escalación.
+Escalations always start negative and, if they are not resolved, end negative. The three
+unresolved neutral→positive cases are assigned to info/request in v3 and only to request in v4, never
+with escalation.
 
-**Plan v4.** El piloto 3.1 mostró que las preguntas informativas fallaban en todos los intentos cuando
-se pedía una pregunta sin resolver, un inicio positivo o un final neutral tras la respuesta. En v4,
-las preguntas informativas empiezan neutrales, **siempre se resuelven** y terminan en positivo.
-Para mantener `resolved` 75/75, las 75 no resueltas recaen en problem/request. Con semilla 42
-(`data/synthetic/plans/plan-v4-seed42.json`): 42 info resueltas; problem 20 resueltos y 52 no
-resueltos; request 13 y 23. **Limitación:** golden-v1 no contiene preguntas informativas sin resolver
-ni con inicio positivo o final neutral, y los problemas quedan sesgados hacia no resueltos (72 %).
-Métricas de resolución o sentimiento condicionadas al tipo de intent heredan ese sesgo.
+**Plan v4.** The 3.1 pilot showed that informational questions failed in every attempt when
+the target was an unresolved question, a positive start or a neutral end after the answer. In v4,
+informational questions start neutral, **are always resolved** and end positive.
+To keep `resolved` at 75/75, the 75 unresolved ones fall on problem/request. With seed 42
+(`data/synthetic/plans/plan-v4-seed42.json`): 42 info resolved; problem 20 resolved and 52
+unresolved; request 13 and 23. **Limitation:** golden-v1 contains no informational questions that are unresolved
+or that have a positive start or a neutral end, and problems are skewed towards unresolved (72%).
+Resolution or sentiment metrics conditioned on the intent kind inherit that bias.
 
-| Familia de PII | Tipos permitidos además de identidad (nombre, teléfono, email) |
+| PII family | Types allowed in addition to identity (name, phone, email) |
 | --- | --- |
-| card (33): tarjeta, cajero, pagos y refunds con tarjeta | `CREDIT_CARD` |
-| bank (12): transferencias, recepción de dinero, débitos directos | `IBAN_CODE`, `ACCOUNT_NUMBER` |
-| topup (3): top-up pendiente, fallido o revertido | `CREDIT_CARD`, `IBAN_CODE` |
-| account (11): datos, cierre, verificación, depósitos | `ACCOUNT_NUMBER`; además `IBAN_CODE` en `terminate_account` y `verify_source_of_funds` |
-| general (18): producto y política | — |
+| card (33): card, ATM, card payments and card refunds | `CREDIT_CARD` |
+| bank (12): transfers, receiving money, direct debits | `IBAN_CODE`, `ACCOUNT_NUMBER` |
+| topup (3): pending, failed or reverted top-up | `CREDIT_CARD`, `IBAN_CODE` |
+| account (11): details, closure, verification, deposits | `ACCOUNT_NUMBER`; also `IBAN_CODE` in `terminate_account` and `verify_source_of_funds` |
+| general (18): product and policy | — |
 
-Los tipos de cada escenario se eligen con un greedy determinista que equilibra recuentos, empezando
-por los escenarios con menos opciones. Las cuotas exactas se mantienen: 100 chat / 50 voz, cobertura
-73×2 + 4×1 con todos los intents en chat, `resolved` 75/75, 30 escalaciones (20 chat / 10 voz, solo
-problem/request), 30 controles sin PII, 240 valores completos y 30 confirmaciones `last_four`. El
-sentimiento no tiene cuota exacta: se muestrea con estos pesos.
+The types of each scenario are chosen with a deterministic greedy algorithm that balances counts, starting
+with the scenarios that have the fewest options. The exact quotas are kept: 100 chat / 50 voice, coverage
+73×2 + 4×1 with every intent in chat, `resolved` 75/75, 30 escalations (20 chat / 10 voice, only
+problem/request), 30 controls without PII, 240 full values and 30 `last_four` confirmations. Sentiment
+has no exact quota: it is sampled with these weights.
 
-Reparto de los 150 con semilla 42 (`plan-v3-seed42.json`; el plan v4 tiene los mismos totales por tipo):
+Distribution of the 150 with seed 42 (`plan-v3-seed42.json`; plan v4 has the same totals per type):
 
-| Tipo de PII | Plan v2 | Plan v3 |
+| PII type | Plan v2 | Plan v3 |
 | --- | ---: | ---: |
 | `EMAIL_ADDRESS` | 54 | 45 |
 | `CREDIT_CARD` | 53 | 45 |
@@ -92,107 +92,107 @@ Reparto de los 150 con semilla 42 (`plan-v3-seed42.json`; el plan v4 tiene los m
 | `ACCOUNT_NUMBER` | 34 | 34 |
 | `IBAN_CODE` | 32 | **26** |
 
-El IBAN baja porque solo es plausible en 17 intents. Confirmaciones `last_four`: tarjeta 13,
-teléfono 7, IBAN 5, cuenta 5 en v3, y tarjeta 10, teléfono 8, cuenta 8, IBAN 4 en v4. Tipos de
-intent en el plan: problem 72, info 42, request 36.
+IBAN drops because it is plausible in only 17 intents. `last_four` confirmations: card 13,
+phone 7, IBAN 5, account 5 in v3, and card 10, phone 8, account 8, IBAN 4 in v4. Intent
+kinds in the plan: problem 72, info 42, request 36.
 
 ```bash
 uv run python -m scripts.synth.scenarios --seed 42 --output data/synthetic/plans/plan-v4-seed42.json
 ```
 
-### Reposición y sesgo de supervivencia
+### Replacement and survivorship bias
 
-Si un hueco agota sus tres intentos, se **re-sortea dentro de su estrato** hasta dos veces
-(`scenario.reroll`, `Attempt.reroll`). Se conservan intent, canal, `resolved`, escalación,
-inicio/fin, tipos y posiciones de PII y `last_four`. Se vuelven a sortear persona, verbosidad,
-ruido, número de turnos y valores de PII, con `sample_seed = H(seed, index, reroll)`. Las cuotas se
-conservan exactamente. Sin éxito tras dos re-sorteos, el hueco queda en `unfilled_indices`, con
-código de salida no cero; **nunca** se cambian etiquetas, intent ni canal para rellenarlo. Un fallo
-sistemático en un estrato señala una regla de plausibilidad mal puesta: se corrige el plan con una
-versión nueva. Los 120 s por muestra cubren el hueco completo, re-sorteos incluidos, con un máximo de 9 intentos.
+If a slot exhausts its three attempts, it is **rerolled within its stratum** up to twice
+(`scenario.reroll`, `Attempt.reroll`). Intent, channel, `resolved`, escalation,
+start/end, PII types and positions, and `last_four` are kept. Persona, verbosity,
+noise, number of turns and PII values are drawn again, with `sample_seed = H(seed, index, reroll)`. The quotas are
+preserved exactly. If two rerolls do not succeed, the slot stays in `unfilled_indices`, with a
+nonzero exit code; labels, intent and channel are **never** changed to fill it. A systematic
+failure in a stratum points to a wrong plausibility rule: the plan is corrected with a
+new version. The 120 s per sample cover the whole slot, rerolls included, with a maximum of 9 attempts.
 
-Desde 3.2, si los tres intentos base (`reroll=0`) son rechazos del juez que comparten al menos un
-campo fallido, **no se re-sortea**. El hueco queda sin rellenar y `report.json` lo registra en
-`systematic_failures` (ID → campos comunes). En el piloto 3.1, re-sortear esos casos costó 27
-intentos sin rescatar ninguno.
+Since 3.2, if the three base attempts (`reroll=0`) are judge rejections that share at least one
+failed field, the slot is **not rerolled**. It stays unfilled and `report.json` records it in
+`systematic_failures` (ID → common fields). In the 3.1 pilot, rerolling those cases cost 27
+attempts without rescuing any.
 
-Los re-sorteos pueden favorecer atributos «fáciles». Por eso `report.json` publica `rerolled_ids`,
-`admitted_free_attributes` y `rejections_by_stratum`: intentos, rechazos, tasa, escenarios y huecos
-agotados por canal, tipo de intent, familia de PII, `resolved`, escalación, inicio→fin, con o sin
-PII, turnos y re-sorteo.
+Rerolls can favour "easy" attributes. That is why `report.json` publishes `rerolled_ids`,
+`admitted_free_attributes` and `rejections_by_stratum`: attempts, rejections, rate, scenarios and exhausted
+slots by channel, intent kind, PII family, `resolved`, escalation, start→end, with or without
+PII, turns and reroll.
 
-`--max-cost-usd` (sin límite por defecto) detiene la ejecución antes del siguiente intento cuando el
-gasto de la invocación alcanza el límite, o cuando hay coste de pago desconocido. Guarda ledger e
-informe (`stopped_reason=max_cost`) y se reanuda con `--resume`. Puede excederse como mucho en el
-coste de un intento.
+`--max-cost-usd` (no limit by default) stops the run before the next attempt when the
+invocation's spend reaches the limit, or when there is unknown paid cost. It saves the ledger and
+report (`stopped_reason=max_cost`) and is resumed with `--resume`. It can overshoot by at most the
+cost of one attempt.
 
-### Reglas de muestreo v2 (plan histórico, generadores 2.0 y 3.0)
+### Sampling rules v2 (historical plan, generators 2.0 and 3.0)
 
-- Sentimiento: `start_sentiment` y `end_sentiment` del **primer y último turno del cliente**.
-  Valores: `negative`, `neutral`, `positive`. No se asignan etiquetas a turnos intermedios.
-  No se modifica el contrato `SentimentOutput` de T02; estas son etiquetas del dataset.
-- `resolved`: 75 verdaderos y 75 falsos, barajados por semilla; las emociones se condicionan
-  a la resolución y escalación, en lugar de muestrearse de forma independiente.
-- `escalation_requested`: 30 solicitudes explícitas del cliente, no riesgo ni derivación
-  realizada. Todas empiezan negativas. Si siguen sin resolver, terminan negativas.
-- Sin escalación, el inicio se muestrea con pesos negativo:neutral:positivo = 5:4:1.
-- Con resolución, el final se muestrea con pesos positivo:neutral = 4:1.
-- Sin resolución ni escalación, el final usa pesos negativo:neutral = 7:3, excepto **tres
-  casos de los 75 no resueltos (4 %)**: empiezan neutrales y terminan positivos por la ayuda
-  recibida, sin afirmar que el problema esté resuelto. Nunca pertenecen a escalaciones.
-- Tres o cuatro turnos del cliente (6 u 8 totales), alternados con el agente. El esquema
-  exige la cantidad exacta; el validador además impone límites de 6–10 turnos.
-- 30 controles sin PII; los demás tienen dos valores completos. Cada token tiene turno y
-  speaker fijados por código y debe aparecer **una sola vez** en esa posición.
-- Toda PII completa pertenece al cliente, en los turnos 0 y 2. En 30 escenarios se añade una
-  confirmación parcial del agente en el turno siguiente al valor original: solo sus últimos
-  cuatro dígitos, calculados por código y unidos al origen mediante `source_token`.
-- Personas: cliente nuevo en banca móvil, experimentado u ocupado; verbosidad breve/media;
-  ruido ligero o ausente. El ruido no se aplica después de insertar PII.
+- Sentiment: `start_sentiment` and `end_sentiment` of the **customer's first and last turn**.
+  Values: `negative`, `neutral`, `positive`. No labels are assigned to intermediate turns.
+  The T02 `SentimentOutput` contract is not modified; these are dataset labels.
+- `resolved`: 75 true and 75 false, shuffled by seed; emotions are conditioned
+  on resolution and escalation instead of being sampled independently.
+- `escalation_requested`: 30 explicit requests by the customer, not risk or a handover that
+  took place. All start negative. If they remain unresolved, they end negative.
+- Without escalation, the start is sampled with weights negative:neutral:positive = 5:4:1.
+- With resolution, the end is sampled with weights positive:neutral = 4:1.
+- With neither resolution nor escalation, the end uses weights negative:neutral = 7:3, except for **three
+  of the 75 unresolved cases (4%)**: they start neutral and end positive because of the help
+  received, without claiming that the problem is resolved. They never belong to escalations.
+- Three or four customer turns (6 or 8 in total), alternating with the agent. The schema
+  requires the exact number; the validator also enforces limits of 6–10 turns.
+- 30 controls without PII; the others have two full values. Each token has a turn and
+  speaker fixed by code and must appear **exactly once** in that position.
+- All full PII belongs to the customer, in turns 0 and 2. In 30 scenarios a partial
+  confirmation by the agent is added in the turn after the original value: only its last
+  four digits, computed by code and linked to the source through `source_token`.
+- Personas: a customer new to mobile banking, experienced or busy; short/medium verbosity;
+  light noise or none. Noise is not applied after PII is inserted.
 
-Todo acceso LLM pasa por `LLMClient.structured()`. El modelo escribe turnos, no decide ni
-reemplaza etiquetas. Ninguno de los prompts contiene utterances de Banking77. Un fallo del
-juez provoca rechazo/regeneración con el **mismo escenario**, nunca ajuste de etiquetas.
+All LLM access goes through `LLMClient.structured()`. The model writes turns; it does not decide or
+replace labels. None of the prompts contains Banking77 utterances. A judge
+failure causes rejection/regeneration with the **same scenario**, never a label adjustment.
 
-### Esqueleto por turno (v3)
+### Per-turn skeleton (v3)
 
-`schema.skeleton(scenario)` fija por código, para cada turno, `turn_index`, `speaker`, los
-placeholders exactos que debe contener (posiblemente ninguno) y pistas breves: tipo de PII,
-confirmación de últimos cuatro dígitos y sentimiento del primer/último turno del cliente. El modelo
-devuelve una lista `{turn_index, speaker, text}` de longitud exacta. `validation.skeleton_errors`
-comprueba longitud, índice, speaker y que cada turno contenga **exactamente** sus placeholders, una
-vez cada uno, y ningún otro. Ante un desajuste se hace **una** llamada de reparación: el código
-envía los errores concretos y la respuesta previa como datos en un bloque `<repair>`; cómo usarlo
-lo dice el prompt versionado. Si sigue fallando: `skeleton_mismatch`. Las demás causas
-(repetición, PII ajena, escalación léxica, juez) se rechazan sin reparación. La reparación consume
-el mismo deadline de la muestra.
+`schema.skeleton(scenario)` fixes in code, for each turn, `turn_index`, `speaker`, the exact
+placeholders it must contain (possibly none) and short hints: PII type,
+last-four-digits confirmation and the sentiment of the customer's first/last turn. The model
+returns a list `{turn_index, speaker, text}` of exact length. `validation.skeleton_errors`
+checks length, index, speaker and that each turn contains **exactly** its placeholders, once
+each, and no others. On a mismatch, **one** repair call is made: the code
+sends the specific errors and the previous answer as data in a `<repair>` block; the versioned
+prompt says how to use it. If it still fails: `skeleton_mismatch`. The other causes
+(repetition, unowned PII, lexical escalation, judge) are rejected without repair. The repair uses
+up the same sample deadline.
 
-### Comandos
+### Commands
 
-Desde la raíz, con Ollama y `qwen3:8b` ya disponibles:
+From the root, with Ollama and `qwen3:8b` already available:
 
 ```bash
 uv sync
 uv run python -m scripts.synth.generate --n 10
 ```
 
-Default: proveedor Ollama, modelo `qwen3:8b`, semilla 42, destino nuevo ignorado por Git
-`data/generated/synthetic/run-<timestamp>` y hasta tres intentos por escenario dentro de un
-**presupuesto total de 120 s por muestra**: generación, reparaciones/reintentos del cliente,
-validación, inserción de PII y juez comparten el mismo deadline. No se reinicia por intento.
-Al expirar se registra `sample_timeout`, se omite esa muestra y se continúa con la siguiente.
-`--timeout` permite reducirlo, no superar 120. Reanudar no vuelve a intentar muestras expiradas.
-La carga inicial de modelos/NER y la persistencia del ledger no forman parte de ese presupuesto.
+Default: Ollama provider, model `qwen3:8b`, seed 42, a new destination ignored by Git
+`data/generated/synthetic/run-<timestamp>` and up to three attempts per scenario within a
+**total budget of 120 s per sample**: generation, client repairs/retries,
+validation, PII insertion and judge share the same deadline. It is not restarted per attempt.
+When it expires, `sample_timeout` is recorded, that sample is skipped and the run continues with the next one.
+`--timeout` can lower it, not exceed 120. Resuming does not retry expired samples.
+The initial loading of models/NER and the ledger's persistence are not part of that budget.
 
-Se desactiva `reasoning` en Ollama tanto para generación como para juez, a través de modelos
-creados por `convintel.llm.build_chat_model` e inyectados en `LLMClient`. El adaptador lo envía
-como `think=false`; no hay SDK directo ni cambios de `Settings`. Generación usa temperatura
-0.35 y juez 0, en clientes separados. El juez es independiente del generador:
-`--judge-provider/--judge-model/--judge-model-revision` (por defecto, el mismo que el generador).
-`run.json` y `report.json` registran `model_id` y `judge_model_id`.
-La salida del CLI contiene IDs, contabilidad, causas y veredictos tipados, nunca diálogos ni PII.
+`reasoning` is disabled in Ollama for both generation and judge, through models
+created by `convintel.llm.build_chat_model` and injected into `LLMClient`. The adapter sends it
+as `think=false`; there is no direct SDK and no `Settings` change. Generation uses temperature
+0.35 and the judge 0, in separate clients. The judge is independent of the generator:
+`--judge-provider/--judge-model/--judge-model-revision` (by default, the same as the generator).
+`run.json` and `report.json` record `model_id` and `judge_model_id`.
+The CLI output contains IDs, accounting, causes and typed verdicts, never dialogues or PII.
 
-Para registrar también el digest conocido del modelo y escanear nombres con el modelo local:
+To also record the model's known digest and scan names with the local model:
 
 ```bash
 uv sync --group ml
@@ -202,224 +202,224 @@ uv run --group ml python -m scripts.synth.generate --n 10 --seed 42 \
   --ner-model en_core_web_lg --output data/synthetic/candidates/pilot-v3-qwen
 ```
 
-El digest anterior identifica el modelo instalado durante T06, no todos los modelos con ese
-mismo tag. Verificarlo en Ollama antes de reutilizarlo. Si se omite `--model-revision`, queda
-`unresolved`, no un hash inventado. `model_id` siempre está registrado.
+The digest above identifies the model installed during T06, not every model with that
+same tag. Verify it in Ollama before reusing it. If `--model-revision` is omitted, it stays
+`unresolved`, not an invented hash. `model_id` is always recorded.
 
-`--resume` solo acepta la misma semilla, generador, prompt, modelo, lockfile y nivel de escaneo;
-omite candidatos existentes y no reinicia el presupuesto de intentos agotados. Puede ampliarse
-`--n` hasta 150 **solo después del OK al piloto**. No se sobrescriben otros directorios.
-Usar un único proceso escritor por directorio; los JSONL se sincronizan tras cada registro.
-Una línea corrupta hace fallar la lectura explícitamente, no se ignora ni se aprueba.
+`--resume` accepts only the same seed, generator, prompt, model, lockfile and scan level;
+it skips existing candidates and does not reset the budget of exhausted attempts. `--n` can be
+raised up to 150 **only after the OK to the pilot**. Other directories are not overwritten.
+Use a single writer process per directory; the JSONL files are synced after every record.
+A corrupt line makes the read fail explicitly; it is neither ignored nor approved.
 
-Anthropic es opcional: `--provider anthropic --model claude-haiku-4-5`, con la clave existente
-en `Settings`. No hay fallback de pago ni SDK directo. No se modifican `config.py` o sus defaults.
-`--trace` activa el setup existente de Phoenix. El CLI oculta entradas y salidas OpenInference
-antes de instrumentar, incluso borradores inválidos. Se emiten spans `synthetic.*` y métricas
-compartidas de latencia/errores/tokens/coste sin texto ni notas de revisión.
+Anthropic is optional: `--provider anthropic --model claude-haiku-4-5`, with the existing key
+in `Settings`. There is no paid fallback and no direct SDK. `config.py` and its defaults are not modified.
+`--trace` enables the existing Phoenix setup. The CLI hides OpenInference inputs and outputs
+before instrumenting, including invalid drafts. `synthetic.*` spans and shared
+latency/error/token/cost metrics are emitted without text or review notes.
 
-## Formato y procedencia
+## Format and provenance
 
-En cada directorio de candidatos:
+In each candidate directory:
 
-| Archivo | Contenido |
+| File | Contents |
 | --- | --- |
-| `run.json` | Identidad y configuración inmutable de la ejecución. |
-| `candidates.jsonl` | Ledger autoritativo: `Sample(conversation, labels)`; preserva reemplazos. |
-| `conversations.jsonl` | Vista de candidatos actuales; cada línea valida como `Conversation`. |
-| `labels.jsonl` | `Annotation` enlazada por ID: escenario, PII, estado y procedencia. |
-| `attempts.jsonl` | Intentos aceptados/rechazados automáticamente, latencias, tokens y causas. |
-| `report.json` | Distribuciones reales, rechazos, costes y cuotas pendientes. |
-| `review.jsonl` | Ledger humano append-only, creado únicamente al revisar. |
+| `run.json` | Immutable identity and configuration of the run. |
+| `candidates.jsonl` | Authoritative ledger: `Sample(conversation, labels)`; preserves replacements. |
+| `conversations.jsonl` | View of the current candidates; each line validates as `Conversation`. |
+| `labels.jsonl` | `Annotation` linked by ID: scenario, PII, status and provenance. |
+| `attempts.jsonl` | Automatically accepted/rejected attempts, latencies, tokens and causes. |
+| `report.json` | Actual distributions, rejections, costs and pending quotas. |
+| `review.jsonl` | Append-only human ledger, created only when reviewing. |
 
-`accepted` significa **validadores y juez superados**, nunca aprobación humana.
-El informe guarda `human_approved` al generarse; la fuente vigente de revisión es `review.jsonl`.
-Las distribuciones se calculan solo sobre candidatos admitidos. Los rechazos no se publican
-como muestras: conservan su causa, fase, contabilidad y, si respondió el juez, su veredicto.
+`accepted` means **validators and judge passed**, never human approval.
+The report stores `human_approved` at the time it is generated; the current source for review is `review.jsonl`.
+Distributions are computed only over admitted candidates. Rejections are not published
+as samples: they keep their cause, phase, accounting and, if the judge answered, its verdict.
 
-Cada muestra contiene semilla global y de muestra, definición del intent, posiciones de PII,
-versión del generador/esquema, modelo y revisión, prompt/hash, hash de `uv.lock`, temperatura,
-razonamiento configurado, intento, tokens, coste y latencia. IDs e inicio sintético no dependen
-del reloj. `labels.judge` guarda modelo/revisión, prompt/hash, temperatura, `reasoning`, uso,
-latencia, hash de la entrada enmascarada, las cinco observaciones con índices de evidencia,
-`mismatched_labels` y `evidence_errors`. `provenance.repaired` indica si hubo reparación.
+Each sample contains the global and per-sample seed, intent definition, PII positions,
+generator/schema version, model and revision, prompt/hash, `uv.lock` hash, temperature,
+configured reasoning, attempt, tokens, cost and latency. IDs and the synthetic start do not depend
+on the clock. `labels.judge` stores model/revision, prompt/hash, temperature, `reasoning`, usage,
+latency, hash of the masked input, the five observations with evidence indices,
+`mismatched_labels` and `evidence_errors`. `provenance.repaired` indicates whether there was a repair.
 
-`report.json` distingue categorías excluyentes `validator`, `judge`, `timeout`, `llm` y sus
-tasas sobre todos los intentos. Las causas detalladas y `judge_failed_labels` permiten separar
-fallos de intent, resolución, escalación y sentimiento; estos últimos pueden solaparse en
-un mismo rechazo. `sample_elapsed_s` suma los intentos de cada ID, incluidos rechazos, y
-`timed_out_ids` identifica omisiones. Los contadores de tokens incluyen ambas llamadas y
-reparaciones reportadas; un timeout puede tener uso no reportado.
+`report.json` distinguishes the mutually exclusive categories `validator`, `judge`, `timeout`, `llm` and their
+rates over all attempts. The detailed causes and `judge_failed_labels` make it possible to separate
+intent, resolution, escalation and sentiment failures; the latter can overlap in
+the same rejection. `sample_elapsed_s` adds up the attempts of each ID, rejections included, and
+`timed_out_ids` identifies omissions. The token counters include both calls and
+reported repairs; a timeout may have unreported usage.
 
-Cada intento guarda `generation_usage` y `judge_usage` (segundos, tokens y coste de esa fase,
-reparaciones incluidas). `report.json` los agrega en `phase_totals`, `phase_mean_per_scenario`
-(sobre escenarios intentados) y `phase_per_admitted` (coste total dividido por admitidos), además
-de `repairs` y `repairs_fixed`. Si una llamada de pago se interrumpe, su coste es `null`.
+Each attempt stores `generation_usage` and `judge_usage` (seconds, tokens and cost of that phase,
+repairs included). `report.json` aggregates them in `phase_totals`, `phase_mean_per_scenario`
+(over attempted scenarios) and `phase_per_admitted` (total cost divided by admitted samples), in addition
+to `repairs` and `repairs_fixed`. If a paid call is interrupted, its cost is `null`.
 
-La semilla reproduce escenarios y PII con las versiones fijadas. **No promete reproducir
-bit a bit la respuesta del LLM**: el cliente actual no expone una semilla de inferencia.
-Conservar los JSONL es la forma de reproducir exactamente los textos de evaluación.
+The seed reproduces scenarios and PII with the pinned versions. **It does not promise to reproduce
+the LLM's answer bit for bit**: the current client does not expose an inference seed.
+Keeping the JSONL files is the way to reproduce the evaluation texts exactly.
 
-## PII textual y hablada
+## Textual and spoken PII
 
-El modelo solo recibe tokens como `[[PERSON_1]]`. Tras validar el borrador, código introduce:
+The model only receives tokens such as `[[PERSON_1]]`. After validating the draft, code inserts:
 
-| Tipo | Procedencia |
+| Type | Origin |
 | --- | --- |
-| `PERSON` | Faker `en_US`, instancia con semilla local; sin personas fuente. |
-| `CREDIT_CARD` | PAN públicos de prueba de Stripe, válidos para Luhn; nunca usados en pagos. |
-| `IBAN_CODE` | Ejemplos públicos de formato IBAN GB/DE y checksum válido; sin consultas bancarias. |
-| `PHONE_NUMBER` | Rango ficticio NANP `+1 202 555 0100–0199`. |
-| `EMAIL_ADDRESS` | Identificadores generados bajo el dominio reservado `example.com`. |
-| `ACCOUNT_NUMBER` | Identificadores ficticios con prefijo 9900; sin vinculación a cuentas. |
+| `PERSON` | Faker `en_US`, instance with a local seed; no source people. |
+| `CREDIT_CARD` | Public Stripe test PANs, Luhn-valid; never used in payments. |
+| `IBAN_CODE` | Public GB/DE examples of the IBAN format with a valid checksum; no bank lookups. |
+| `PHONE_NUMBER` | Fictional NANP range `+1 202 555 0100–0199`. |
+| `EMAIL_ADDRESS` | Identifiers generated under the reserved domain `example.com`. |
+| `ACCOUNT_NUMBER` | Fictional identifiers with prefix 9900; not linked to accounts. |
 
-Las fábricas no consultan registros de personas o cuentas. Un nombre o número ficticio puede
-coincidir accidentalmente con uno existente: no se afirma que los checksums creen cuentas
-sandbox ni que los IBAN de ejemplo sean utilizables. No contactar ni operar con estos valores.
+The factories do not query records of people or accounts. A fictional name or number can
+accidentally match an existing one: we do not claim that the checksums create sandbox
+accounts or that the example IBANs are usable. Do not contact or transact with these values.
 
-Cada valor guarda `canonical_value`, `spoken_form` y `surface_form`. En chat la superficie
-es canónica. En voz, números se expresan dígito a dígito; emails se deletrean con `at`, `dot`,
-`dash` o `underscore`; IBANs combinan letras y dígitos hablados. Los nombres siguen como nombres.
-El TTS lee esa misma superficie: no existe una transformación oculta posterior.
+Each value stores `canonical_value`, `spoken_form` and `surface_form`. In chat the surface
+is canonical. In voice, numbers are expressed digit by digit; emails are spelled out with `at`, `dot`,
+`dash` or `underscore`; IBANs combine spoken letters and digits. Names remain as names.
+The TTS reads that same surface: there is no hidden later transformation.
 
-Cada aparición tiene tipo, turno, token y offsets `[start,end)` en **caracteres Python del texto
-original de ese turno**, no bytes ni posiciones en `Conversation.text`. En v2 cada token tiene
-una única aparición y ubicación; las repeticiones de v1 se conservan solo como datos históricos.
-`text[start:end]` debe ser exactamente la superficie almacenada; `score=1` expresa inserción
-conocida, no confianza de un detector. Los offsets de voz también son exactos para su texto
-fuente hablado, pero no se reutilizan sobre una transcripción ASR distinta.
+Each occurrence has a type, turn, token and offsets `[start,end)` in **Python characters of the original
+text of that turn**, not bytes or positions in `Conversation.text`. In v2 each token has
+a single occurrence and location; v1 repetitions are kept only as historical data.
+`text[start:end]` must be exactly the stored surface; `score=1` expresses a known
+insertion, not a detector's confidence. Voice offsets are also exact for their spoken source
+text, but they are not reused on a different ASR transcript.
 
-Una `Placement` fija `turn_index`, `speaker`, `exposure` y `source_token`. Los valores
-`last_four` tienen como canónico solo ese sufijo, nunca se inventan por separado. No se
-permiten valores completos en voz del agente, ni siquiera fuera de placeholders: se buscan
-también sus formas normalizadas. Las confirmaciones parciales se anotan con offsets exactos,
-pero **no cuentan como una tarjeta/IBAN/teléfono/cuenta completa** para recall. Filtrar los
-valores `exposure=full` para esa métrica; medir confirmaciones parciales por separado.
+A `Placement` fixes `turn_index`, `speaker`, `exposure` and `source_token`. For
+`last_four` values, the canonical value is only that suffix; they are never invented separately. Full
+values are not allowed in the agent's voice, not even outside placeholders: their
+normalised forms are also searched for. Partial confirmations are annotated with exact offsets,
+but they **do not count as a full card/IBAN/phone/account** for recall. Filter
+`exposure=full` values for that metric; measure partial confirmations separately.
 
-### Evaluación después de ASR
+### Evaluation after ASR
 
-El diseño de evaluación, que consumirá T11, distingue:
+The evaluation design, which T11 will consume, distinguishes:
 
-1. **PII sobre texto fuente:** comparar spans de T02 con los offsets exactos de referencia.
-2. **PII end-to-end tras ASR:** extraer los valores de las entidades predichas usando los
-   offsets del propio texto ASR, normalizarlos y compararlos con `canonical_value` por
-   `(conversación, speaker, tipo, valor)`. Medir precisión/recall a nivel de valor único;
-   no comparar offsets ni índices de turnos originales con los de Whisper. Reportar
-   repeticiones/ocurrencias separadamente, sin inflar el recall con el mismo valor repetido.
-3. Una PII perdida o irreconocible por ASR es un fallo end-to-end. Separar, si se diagnostica,
-   error de reconocimiento y error del detector condicionado a que el valor sí esté presente.
-4. Intent, resolución y solicitud de escalación mantienen la etiqueta humana original.
-   Para sentimiento inicio/fin, agrupar segmentos ASR por speaker y solapamiento temporal con
-   el primer y último turno fuente del cliente usando el `Conversation` enriquecido por TTS.
-   No equiparar automáticamente el último segmento ASR con todo el último turno del cliente.
-   No se evalúa una trayectoria intermedia ni se cambian etiquetas para acomodar errores ASR.
+1. **PII on source text:** compare T02 spans with the exact reference offsets.
+2. **End-to-end PII after ASR:** extract the values of the predicted entities using the
+   offsets of the ASR text itself, normalise them and compare them with `canonical_value` by
+   `(conversación, speaker, tipo, valor)`. Measure precision/recall at unique-value level;
+   do not compare original offsets or turn indices with Whisper's. Report
+   repetitions/occurrences separately, without inflating recall with the same repeated value.
+3. PII that is lost or unrecognisable because of ASR is an end-to-end failure. If diagnosed, separate
+   recognition error from detector error conditioned on the value actually being present.
+4. Intent, resolution and escalation request keep the original human label.
+   For start/end sentiment, group ASR segments by speaker and temporal overlap with
+   the customer's first and last source turn using the `Conversation` enriched by TTS.
+   Do not automatically equate the last ASR segment with the customer's whole last turn.
+   No intermediate trajectory is evaluated and no labels are changed to accommodate ASR errors.
 
-`pii.value_key` proporciona normalización básica de mayúsculas, puntuación, dígitos hablados,
-`oh`, `double`/`triple` y emails deletreados. Recibe **un valor extraído**, no el transcript entero.
-No resuelve todas las homofonías ni numerales compuestos: los casos ambiguos requieren revisión
-alineada, no fuzzy matching silencioso. El redactor actual de T02 no reconoce números hablados;
-es una limitación que el conjunto debe revelar, no un motivo para eliminar esos ejemplos.
+`pii.value_key` provides basic normalisation of case, punctuation, spoken digits,
+`oh`, `double`/`triple` and spelled-out emails. It receives **one extracted value**, not the whole transcript.
+It does not resolve every homophone or compound numeral: ambiguous cases require aligned
+review, not silent fuzzy matching. The current T02 redactor does not recognise spoken numbers;
+that is a limitation the set must reveal, not a reason to remove those examples.
 
-## Validación y revisión humana
+## Validation and human review
 
-Antes del juez se comprueban contratos/esquemas, límites y orden de turnos, posición y speaker
-exactos de cada placeholder, offsets, valores deterministas y PII ajena a las inserciones.
-Se rechaza PII completa del agente y la aparición literal de la etiqueta técnica del intent.
-Se rechazan turnos repetidos y bloques repetidos tras normalizar Unicode, mayúsculas,
-puntuación y enmascarar PII. El dedup entre muestras usa además Jaccard de 5-gramas (0.85).
-Agotar intentos o el tiempo deja índices pendientes y un código de salida no cero.
+Before the judge, the following are checked: contracts/schemas, turn limits and order, the exact position and speaker
+of each placeholder, offsets, deterministic values and PII beyond the insertions.
+Full PII from the agent and the literal appearance of the technical intent label are rejected.
+Repeated turns and repeated blocks are rejected after normalising Unicode, case and
+punctuation and masking PII. Cross-sample dedup also uses 5-gram Jaccard (0.85).
+Exhausting attempts or time leaves pending indices and a nonzero exit code.
 
-Después se llama al **juez ciego** (`synthetic_judge/v2`), con contexto nuevo. Solo recibe el
-diálogo enmascarado y la taxonomía de `INTENT_DESCRIPTIONS`; **nunca las etiquetas objetivo**.
-No decide si algo "coincide": extrae lo que observa (intent, `resolved`, `escalation_requested`,
-sentimiento del primer y último turno del cliente), cada valor con índices de evidencia. El intent
-está restringido en el esquema a los 77 nombres. El código compara después observación y objetivo;
-cualquier diferencia es `label_mismatch`, sin mayorías. El juez v1, que devolvía `matches` por
-objetivo, leía los objetivos `false` como "no observado" y rechazaba muestras válidas.
+Then the **blind judge** (`synthetic_judge/v2`) is called, with a fresh context. It receives only the
+masked dialogue and the `INTENT_DESCRIPTIONS` taxonomy; **never the target labels**.
+It does not decide whether something "matches": it extracts what it observes (intent, `resolved`, `escalation_requested`,
+sentiment of the customer's first and last turn), each value with evidence indices. The intent
+is restricted in the schema to the 77 names. The code then compares observation and target;
+any difference is `label_mismatch`, with no majorities. Judge v1, which returned `matches` per
+target, read `false` targets as "not observed" and rejected valid samples.
 
-El código valida la evidencia (`invalid_evidence` si falla): no vacía en los cinco campos e
-índices existentes; sentimiento y escalación citan **solo turnos del cliente**, y el sentimiento
-inicial/final debe incluir el primer/último turno del cliente. Para `escalation_requested=false`
-el juez cita los turnos del cliente revisados, porque una ausencia no tiene un único turno.
-Resolución futura/prometida no cuenta como completada. Sin explicaciones libres ni texto del
-diálogo en la salida del juez.
+The code validates the evidence (`invalid_evidence` if it fails): non-empty in all five fields and
+existing indices; sentiment and escalation cite **only customer turns**, and the
+start/end sentiment must include the customer's first/last turn. For `escalation_requested=false`
+the judge cites the customer turns it reviewed, because an absence has no single turn.
+Future/promised resolution does not count as completed. No free-form explanations or dialogue
+text in the judge's output.
 
-Solo se publican candidatos con el juez superado. La observación queda unida por SHA-256 a la
-entrada enmascarada y a la taxonomía, y la revisión humana al hash de la muestra completa;
-modificar cualquiera vuelve la muestra inelegible. `reviewable()` recompara además observación y
-escenario. Review/export filtran candidatos sin juez, rechazados, desactualizados o históricos.
-Superar el juez **no sustituye tu aprobación**.
+Only candidates that passed the judge are published. The observation is bound by SHA-256 to the
+masked input and the taxonomy, and the human review to the hash of the complete sample;
+modifying any of them makes the sample ineligible. `reviewable()` also compares observation and
+scenario again. Review/export filter out candidates that have no judge or are rejected, outdated or historical.
+Passing the judge **does not replace your approval**.
 
-### Puerta de controles del juez
+### Judge control gate
 
-Antes de usar un juez en un piloto, `scripts.synth.judge_check` lo ejecuta sobre
-`tests/synth/judge_controls.jsonl`: diez diálogos escritos a mano con `truth` (lo que el texto
-muestra) y `targets`. Tres cumplen todas las etiquetas; siete rompen **exactamente un** campo
-(intent vecino, resolución solo prometida, resolución completada marcada como abierta, escalación
-solo ofrecida por el agente, petición de manager con objetivo `false`, inicio neutral con objetivo
-negativo y un «ok, thanks» seco con objetivo positivo). Un juez pasa solo si no marca nada en los
-válidos y marca exactamente el campo roto en los demás, con evidencia válida. Es una **puerta,
-no una estimación de exactitud**: los resultados se dan como «x/10 controles».
+Before a judge is used in a pilot, `scripts.synth.judge_check` runs it on
+`tests/synth/judge_controls.jsonl`: ten hand-written dialogues with `truth` (what the text
+shows) and `targets`. Three satisfy every label; seven break **exactly one** field
+(neighbouring intent, resolution only promised, completed resolution marked as open, escalation
+only offered by the agent, request for a manager with target `false`, neutral start with a negative
+target and a curt "ok, thanks" with a positive target). A judge passes only if it flags nothing in the
+valid ones and flags exactly the broken field in the others, with valid evidence. It is a **gate,
+not an accuracy estimate**: results are given as "x/10 controls".
 
 ```bash
 uv run python -m scripts.synth.judge_check --provider anthropic --model claude-haiku-4-5 \
   --output data/synthetic/judge-checks/claude-haiku-4-5.json
 ```
 
-Resultados (2026-10-18), `data/synthetic/judge-checks/`:
+Results (2026-10-18), `data/synthetic/judge-checks/`:
 
-| Campo: observado = verdad | qwen3:8b | claude-haiku-4-5 |
+| Field: observed = truth | qwen3:8b | claude-haiku-4-5 |
 | --- | ---: | ---: |
 | intent | 10/10 | 10/10 |
 | resolved | 9/10 | 10/10 |
 | escalation_requested | 10/10 | 10/10 |
 | start_sentiment | 10/10 | 10/10 |
 | end_sentiment | 9/10 | 10/10 |
-| **Controles superados** | **2/10** | **10/10** |
-| Tiempo / coste | 42.9 s / 0 USD | 21.1 s / 0.049 USD |
+| **Controls passed** | **2/10** | **10/10** |
+| Time / cost | 42.9 s / 0 USD | 21.1 s / 0.049 USD |
 
-qwen3:8b observa casi siempre el valor correcto, pero en 8 controles cita turnos del agente como
-evidencia de escalación ausente (y en uno, de sentimiento final), y en dos marca además un campo no
-roto. No pasa la puerta. **Haiku es el juez de ambos pilotos v3**, de modo que estos comparan solo
-generadores.
+qwen3:8b almost always observes the correct value, but in 8 controls it cites agent turns as
+evidence of absent escalation (and in one, of final sentiment), and in two it also flags a field that is not
+broken. It does not pass the gate. **Haiku is the judge of both v3 pilots**, so they compare only
+generators.
 
-El escaneo base usa patrones conservadores; `--ner-model en_core_web_lg` añade detección local
-de PERSON, sin descargas durante generación. Ninguno garantiza ausencia absoluta de PII.
-La evidencia léxica de supervisor/escalación no demuestra su semántica: ambos límites hacen
-obligatoria la revisión humana. No se usan predicciones de T02/T03 como ground truth ni se
-exige recall perfecto de T02 para admitir una muestra.
+The base scan uses conservative patterns; `--ner-model en_core_web_lg` adds local detection
+of PERSON, with no downloads during generation. Neither guarantees the absolute absence of PII.
+Lexical evidence of supervisor/escalation does not prove its semantics: both limits make
+human review mandatory. T02/T03 predictions are not used as ground truth, and
+perfect T02 recall is not required to admit a sample.
 
-### Protocolo de Ander
+### Ander's protocol
 
 ```bash
 uv run python -m scripts.synth.review \
   --dataset data/synthetic/candidates/pilot-v3-haiku --reviewer ander --batch-size 10
 ```
 
-Para cada muestra, verificar:
+For each sample, verify:
 
-1. El intent principal encaja en la taxonomía; no existe otra intención principal competidora.
-2. El primer y último turno **del cliente** coinciden con inicio/fin; no confundir cortesía
-   del agente con emoción del cliente. Comprobar también la observación y evidencia del juez.
-3. Resolución y solicitud de escalación tienen evidencia explícita y no contradictoria.
-4. Toda PII procede de las inserciones visibles, con tipo y límites correctos; no quedan datos
-   personales inventados por el modelo, placeholders ni valores no etiquetados.
-5. Naturalidad, diversidad, coherencia de repeticiones y, en voz, inteligibilidad de superficies.
-   Escuchar el audio regenerado antes de aprobar una muestra de voz para el golden completo.
+1. The main intent fits the taxonomy; there is no other competing main intent.
+2. The **customer's** first and last turn match start/end; do not confuse the agent's
+   courtesy with the customer's emotion. Also check the judge's observation and evidence.
+3. Resolution and escalation request have explicit, non-contradictory evidence.
+4. All PII comes from the visible insertions, with correct type and boundaries; there are no
+   personal data invented by the model, placeholders or unlabelled values left.
+5. Naturalness, diversity, consistency of repetitions and, in voice, intelligibility of surfaces.
+   Listen to the regenerated audio before approving a voice sample for the full golden set.
 
-Acciones: `a` approve, `r` reject, `n` note, `s` skip, `q` quit. Reject/note requieren razón.
-Una nota no es aprobación ni revoca una decisión anterior. Para revocar, usar reject con
-`--revisit`. El CLI muestra notas previas y salta decisiones terminales al reanudar. Cada evento
-registra ID, SHA-256 del candidato completo, revisor, acción, nota y fecha UTC. Una modificación
-invalida las decisiones de la versión anterior. No incluir PII real en notas.
+Actions: `a` approve, `r` reject, `n` note, `s` skip, `q` quit. Reject/note require a reason.
+A note is not an approval and does not revoke an earlier decision. To revoke, use reject with
+`--revisit`. The CLI shows previous notes and skips terminal decisions when resuming. Each event
+records ID, SHA-256 of the complete candidate, reviewer, action, note and UTC date. A modification
+invalidates the decisions on the previous version. Do not include real PII in notes.
 
-Los candidatos rechazados permanecen en el historial. Para sustituir explícitamente el índice
-rechazado N, repetir el comando de generación original con `--resume --regenerate-index N`.
-Solo admite índices rechazados por una persona; no reemplaza aprobados ni pendientes. Conserva
-el escenario, asigna nuevos intentos y exige revisar de nuevo la nueva versión. Si se usa
-`--review-jsonl` para una ruta alternativa, pasar la misma ruta a review, generación y exportación.
+Rejected candidates stay in the history. To explicitly replace the rejected
+index N, repeat the original generation command with `--resume --regenerate-index N`.
+It accepts only indices rejected by a person; it does not replace approved or pending ones. It keeps
+the scenario, assigns new attempts and requires the new version to be reviewed again. If
+`--review-jsonl` is used for an alternative path, pass the same path to review, generation and export.
 
-Tras generar y aprobar las 150 muestras:
+After generating and approving the 150 samples:
 
 ```bash
 uv run python -m scripts.synth.review \
@@ -427,22 +427,22 @@ uv run python -m scripts.synth.review \
   --export data/synthetic/golden-v1
 ```
 
-El exportador exige juez aprobado/vigente, aprobación humana, cuotas, dedup y hashes. Entonces escribe conversaciones,
-etiquetas `approved`, aprobaciones y manifiesto. No sobrescribe una versión existente. El hash
-de revisión corresponde al registro original con `status=candidate`; el cambio de estado en
-la vista publicada no representa una revisión diferente. Sin 150 aprobaciones, no existe golden-v1.
+The exporter requires a passed/current judge, human approval, quotas, dedup and hashes. It then writes conversations,
+`approved` labels, approvals and a manifest. It does not overwrite an existing version. The review
+hash corresponds to the original record with `status=candidate`; the status change in
+the published view does not represent a different review. Without 150 approvals, golden-v1 does not exist.
 
-## Banking77 y leakage
+## Banking77 and leakage
 
-**El generador no lee ni utiliza utterances de Banking77 de ningún split**: no hay ejemplos
-de test ni train en prompts, few-shot, validadores generativos o instrucciones al modelo.
-Solo usa los nombres de las 77 clases publicados en la metadata de
+**The generator does not read or use Banking77 utterances from any split**: there are no
+test or train examples in prompts, few-shot, generative validators or instructions to the model.
+It uses only the names of the 77 classes published in the metadata of
 [PolyAI/banking77](https://huggingface.co/datasets/PolyAI/banking77/blob/796a4623935746f71378f0ebd435635a8ce08e50/README.md),
-revisión `796a4623935746f71378f0ebd435635a8ce08e50`, CC BY 4.0. Se conservan sus nombres exactos,
-incluso `Refund_not_showing_up` y `reverted_card_payment?`. Atribución: PolyAI, Casanueva et al.,
+revision `796a4623935746f71378f0ebd435635a8ce08e50`, CC BY 4.0. Their exact names are kept,
+including `Refund_not_showing_up` and `reverted_card_payment?`. Attribution: PolyAI, Casanueva et al.,
 *Efficient Intent Detection with Dual Sentence Encoders*, 2020.
 
-La auditoría es independiente y nunca se importa desde el generador:
+The audit is independent and is never imported from the generator:
 
 ```bash
 uv run python -m scripts.synth.audit \
@@ -450,22 +450,22 @@ uv run python -m scripts.synth.audit \
   --banking77-test-csv /ruta/al/test.csv --output data/generated/holdout-audit.json
 ```
 
-No descarga datos: recibe el snapshot local de test usado por T03. Compara únicamente turnos
-del cliente, normalizando Unicode, mayúsculas, espacios y puntuación. Guarda hash del test,
-número de filas y referencias a coincidencias, nunca sus textos. No certifica similitud semántica
-ni descarta memorización en el preentrenamiento del LLM.
+It does not download data: it receives the local test snapshot used by T03. It compares only customer
+turns, normalising Unicode, case, whitespace and punctuation. It stores the test hash,
+number of rows and references to matches, never their texts. It does not certify semantic similarity
+or rule out memorisation in the LLM's pretraining.
 
-La fixture offline `tests/synth/banking77_test_fixture.jsonl` contiene las tres primeras
-utterances de test de `PolyAI-LDN/task-specific-datasets`, revisión
-`9d081458ff52e53cf7e848f414e6e9344e4e6696`, archivo `banking_data/test.csv`, CC BY 4.0.
-Solo la usan los tests de auditoría. Estos comprueban tanto detección de una copia deliberada
-como ausencia de coincidencias en los JSONL generados versionados. Tres filas no sustituyen
-la auditoría del snapshot completo de T03.
+The offline fixture `tests/synth/banking77_test_fixture.jsonl` contains the first three
+test utterances of `PolyAI-LDN/task-specific-datasets`, revision
+`9d081458ff52e53cf7e848f414e6e9344e4e6696`, file `banking_data/test.csv`, CC BY 4.0.
+Only the audit tests use it. They check both the detection of a deliberate copy
+and the absence of matches in the versioned generated JSONL files. Three rows do not replace
+the audit of T03's complete snapshot.
 
-## Audio regenerable, versiones y licencias
+## Regenerable audio, versions and licences
 
-No se versionan WAV, modelos, LFS ni DVC. `data/generated/` ya está ignorado por Git.
-Primero, descargar explícitamente los dos modelos fijados; la carga de inferencia nunca descarga:
+No WAV files, models, LFS or DVC are versioned. `data/generated/` is already ignored by Git.
+First, explicitly download the two pinned models; loading for inference never downloads:
 
 ```bash
 uv run python -m scripts.synth.audio --download-voices --voices-dir data/generated/voices
@@ -475,489 +475,489 @@ uv run --group ml python -m scripts.synth.audio \
   --voices-dir data/generated/voices --output data/generated/synthetic/pilot-v3-haiku
 ```
 
-La segunda orden puede consumir también el golden publicado. No llama al LLM. Produce WAV
-PCM16/16 kHz con cliente a la izquierda, agente a la derecha y 250 ms de silencio entre turnos.
-El otro canal permanece silencioso. Emite `conversations.jsonl` con `audio_uri` local y timestamps
-medidos en frames, directamente utilizable por `WhisperTranscriber` de T01. No inventa confianza ASR.
+The second command can also consume the published golden set. It does not call the LLM. It produces
+PCM16/16 kHz WAV files with the customer on the left, the agent on the right and 250 ms of silence between turns.
+The other channel stays silent. It emits `conversations.jsonl` with a local `audio_uri` and timestamps
+measured in frames, directly usable by T01's `WhisperTranscriber`. It does not invent ASR confidence.
 
-`manifest.json` registra versión de Piper, revisión/IDs y hashes de modelos y configuraciones,
-speaker IDs, parámetros de síntesis, SHA-256 por WAV, duración, tiempo de render y hash del JSONL
-fuente/enriquecido. Dos modelos distintos proporcionan voces distintas. `noise_scale=0` y
-`noise_w_scale=0` reducen aleatoriedad; diferencias de plataformas o runtime pueden alterar bytes.
-Regenerar crea un directorio nuevo y su manifiesto, sin sobrescribir una referencia anterior.
+`manifest.json` records the Piper version, revision/IDs and hashes of models and configurations,
+speaker IDs, synthesis parameters, SHA-256 per WAV, duration, render time and hash of the
+source/enriched JSONL. Two different models provide different voices. `noise_scale=0` and
+`noise_w_scale=0` reduce randomness; platform or runtime differences can alter bytes.
+Regenerating creates a new directory and its manifest, without overwriting an earlier reference.
 
-| Rol | Modelo / voz | Dataset y licencia |
+| Role | Model / voice | Dataset and licence |
 | --- | --- | --- |
-| Cliente | `en_US-ljspeech-high`, voz única | [LJ Speech](https://keithito.com/LJ-Speech-Dataset/), dominio público. |
-| Agente | `en_US-libritts-high`, speaker 0 / `p3922` | [LibriTTS](https://www.openslr.org/60/), CC BY 4.0. Atribución: Heiga Zen et al., *LibriTTS: A Corpus Derived from LibriSpeech for Text-to-Speech*, 2019, Google. |
+| Customer | `en_US-ljspeech-high`, single voice | [LJ Speech](https://keithito.com/LJ-Speech-Dataset/), public domain. |
+| Agent | `en_US-libritts-high`, speaker 0 / `p3922` | [LibriTTS](https://www.openslr.org/60/), CC BY 4.0. Attribution: Heiga Zen et al., *LibriTTS: A Corpus Derived from LibriSpeech for Text-to-Speech*, 2019, Google. |
 
-Ambos modelos fueron entrenados desde cero según sus model cards; no se escogieron voces
-Lessac ni Ryan con condiciones de investigación o no comerciales. Modelos publicados por
-`rhasspy/piper-voices`, cuya metadata declara MIT; revisión fijada
-`c10ece1aade47bb51c153c893d14e5bf8e5b7117`. Se conserva atribución a autores y datasets.
-Model cards y SHA-256 completos están en `scripts/synth/voices.py` y en cada manifiesto.
+Both models were trained from scratch according to their model cards; the Lessac and Ryan
+voices, with research or non-commercial conditions, were not chosen. Models published by
+`rhasspy/piper-voices`, whose metadata declares MIT; pinned revision
+`c10ece1aade47bb51c153c893d14e5bf8e5b7117`. Attribution to authors and datasets is kept.
+Complete model cards and SHA-256 are in `scripts/synth/voices.py` and in each manifest.
 
-El **motor Piper 1.3.0** usa GPL-3.0-or-later; no confundir la licencia del motor con la de
-voces/datasets. No se redistribuye el motor ni sus pesos en este repo. `piper-tts==1.3.0` se
-incorpora al grupo opcional `ml`, con carga lazy y ejecución CPU. Faker `37.8.0` (MIT) pertenece
-a `dev` como herramienta de preparación/pruebas. Se fija también `tzdata==2025.2` en `dev`
-porque Faker lo requiere y el resolver había seleccionado una versión publicada el día anterior;
-se prefiere una release verificada de 2025-03-23. No se usan fechas ni zonas horarias de Faker.
-No se añadieron dependencias al servicio base, SDKs de proveedor ni bibliotecas de audio:
-se reutilizan PyAV/numpy y `wave`.
+The **Piper 1.3.0 engine** uses GPL-3.0-or-later; do not confuse the engine's licence with that of the
+voices/datasets. Neither the engine nor its weights are redistributed in this repo. `piper-tts==1.3.0` is
+added to the optional `ml` group, with lazy loading and CPU execution. Faker `37.8.0` (MIT) belongs
+to `dev` as a preparation/testing tool. `tzdata==2025.2` is also pinned in `dev`
+because Faker requires it and the resolver had selected a version published the day before;
+a verified release from 2025-03-23 is preferred. No Faker dates or time zones are used.
+No dependencies were added to the base service, nor provider SDKs or audio libraries:
+PyAV/numpy and `wave` are reused.
 
-## Generador 3.4 (2026-10-25): guía de etiquetado v2 y puerta v3
+## Generator 3.4 (2026-10-25): labeling guide v2 and gate v3
 
-**Decisión sobre `ctl-10`.** «That's annoying» es una expresión explícita de frustración, aunque sea
-leve, así que el control es correcto y el juez v3 se equivocó. En lugar de sustituir el control, la
-regla se hace explícita. La guía v1 y los prompts que la incrustan no cambian.
+**Decision on `ctl-10`.** "That's annoying" is an explicit expression of frustration, even if
+mild, so the control is correct and judge v3 was wrong. Instead of replacing the control, the
+rule is made explicit. Guide v1 and the prompts that embed it do not change.
 
-**Guía v2** (`evals/datasets/labeling-guide-v2.md`): es la v1 más la regla «Any explicit expression
+**Guide v2** (`evals/datasets/labeling-guide-v2.md`): it is v1 plus the rule "Any explicit expression
 of negative emotion counts as negative, however mild (…). Calm factual reporting without such words
-is neutral.» y un ejemplo de cada caso. Se incrusta literalmente en `prompts/synthetic/v5.yaml` y
-`prompts/synthetic_judge/v4.yaml` (ligado a la taxonomía v2). Un test comprueba que v2 solo añade
-esas tres líneas.
+is neutral." and one example of each case. It is embedded verbatim in `prompts/synthetic/v5.yaml` and
+`prompts/synthetic_judge/v4.yaml` (bound to taxonomy v2). A test checks that v2 adds only
+those three lines.
 
-**Puerta v3** (`tests/synth/judge_controls_v3.jsonl`): son los 22 controles de v2, byte a byte,
-más 4 controles límite de sentimiento redactados con palabras distintas de `ctl-10` y de los
-ejemplos de la guía:
-- negativo leve: `ctl-23`, inicio válido, y `ctl-24`, final roto, en el que el objetivo dice neutral;
-- neutral tranquilo: `ctl-25`, inicio válido, y `ctl-26`, inicio roto, en el que el objetivo dice negativo.
+**Gate v3** (`tests/synth/judge_controls_v3.jsonl`): these are the 22 controls of v2, byte for byte,
+plus 4 borderline sentiment controls written with words different from those of `ctl-10` and of the
+guide's examples:
+- mild negative: `ctl-23`, valid start, and `ctl-24`, broken end, in which the target says neutral;
+- calm neutral: `ctl-25`, valid start, and `ctl-26`, broken start, in which the target says negative.
 
-Resultado con Haiku y juez v4 (`data/synthetic/judge-checks/claude-haiku-4-5-gate-v3.json`):
-**25/26, no pasa** (0,164 USD, 64 s). Por campo: intent, resolved, escalación e inicio 26/26;
-final 25/26. `ctl-10` pasa ahora. El único fallo es `ctl-24`: el último turno del cliente expresa
-una preocupación leve («I'm a little concerned it will happen again»), y el juez lo lee como
-neutral. La regla nueva se aplica en el primer turno (`ctl-10`, `ctl-23`), pero no en un cierre
-negativo leve que sigue a una resolución. Siguiendo la regla acordada, no se ajustaron prompts
-ni controles, y no se ejecutaron la predicción, el re-juicio ni la regeneración.
+Result with Haiku and judge v4 (`data/synthetic/judge-checks/claude-haiku-4-5-gate-v3.json`):
+**25/26, does not pass** (0.164 USD, 64 s). By field: intent, resolved, escalation and start 26/26;
+end 25/26. `ctl-10` now passes. The only failure is `ctl-24`: the customer's last turn expresses
+a mild concern ("I'm a little concerned it will happen again"), and the judge reads it as
+neutral. The new rule is applied in the first turn (`ctl-10`, `ctl-23`), but not in a mildly
+negative closing that follows a resolution. Following the agreed rule, neither prompts
+nor controls were adjusted, and the prediction, the re-judge and the regeneration were not run.
 
-**Cambio de modelo del juez: Sonnet.** El fallo de Haiku en `ctl-24` es un sesgo «resuelto → final
-neutral» (la misma pauta que los huecos de la ejecución 3.2). La guía v2 ya dice «any explicit
-expression of negative emotion», sin limitarlo al primer turno, así que la especificación es clara y
-lo que falla es la capacidad del modelo, no la guía. Por eso solo cambia el modelo del juez, a
-`claude-sonnet-5-5`, con el mismo prompt v4 y la misma puerta v3. El generador sigue siendo Haiku.
-Hicieron falta dos cambios en `src/convintel/llm`, aprobados por Ander: el precio de Sonnet
-(2/10 USD por millón de tokens) y no enviar `temperature` a los modelos que la rechazan.
+**Change of judge model: Sonnet.** Haiku's failure on `ctl-24` is a "resolved → neutral
+end" bias (the same pattern as the slots of the 3.2 run). Guide v2 already says "any explicit
+expression of negative emotion", without limiting it to the first turn, so the specification is clear and
+what fails is the model's capability, not the guide. That is why only the judge's model changes, to
+`claude-sonnet-5-5`, with the same prompt v4 and the same gate v3. The generator is still Haiku.
+Two changes in `src/convintel/llm` were needed, approved by Ander: the Sonnet price
+(2/10 USD per million tokens) and not sending `temperature` to the models that reject it.
 
-**El juez Sonnet no es determinista.** Sonnet 5.5 rechaza una temperatura distinta de la de por
-defecto, así que corre con la del proveedor. Los informes lo registran como `judge_temperature: null`
-(y `temperature: null` en cada veredicto). Por eso la puerta se pasó dos veces:
-`claude-sonnet-5-5-gate-v3-run1.json` y `-run2.json`, **26/26 en ambas** (0,407 USD y 60 s cada
-una). Las dos ejecuciones dan los mismos valores en los 130 campos y solo difieren en los turnos de
-evidencia citados en 13 campos, todos válidos. Dos ejecuciones no miden la variabilidad: solo
-descartan que el aprobado dependa de una ejecución favorable.
+**The Sonnet judge is not deterministic.** Sonnet 5.5 rejects a temperature other than the
+default, so it runs with the provider's. The reports record it as `judge_temperature: null`
+(and `temperature: null` in each verdict). That is why the gate was run twice:
+`claude-sonnet-5-5-gate-v3-run1.json` and `-run2.json`, **26/26 in both** (0.407 USD and 60 s
+each). The two runs give the same values in all 130 fields and differ only in the evidence
+turns cited in 13 fields, all valid. Two runs do not measure variability: they only
+rule out that the pass depends on one favourable run.
 
-**Predicción local** (`scripts/synth/predict_flips.py`, gratuita, registrada antes del re-juicio
-en `data/synthetic/predictions/rejudge-full-v3.2-haiku.json`). Usa léxicos simples sobre los 132
-candidatos y no escribe texto. Para intent da una cota superior: los candidatos cuya descripción
-cambió en la taxonomía v2.
+**Local prediction** (`scripts/synth/predict_flips.py`, free, registered before the re-judge
+in `data/synthetic/predictions/rejudge-full-v3.2-haiku.json`). It uses simple lexicons on the 132
+candidates and writes no text. For intent it gives an upper bound: the candidates whose description
+changed in taxonomy v2.
 
-**Re-juicio con Sonnet** (`data/synthetic/candidates/full-v3.2-haiku-rejudge-j4-sonnet/`, juez v4,
-temperatura por defecto): **85 se mantienen y 47 cambian**, todos por discrepancia de etiqueta y
-ninguno por evidencia o error. Coste 2,12 USD (estimación previa 2,07), 318 s.
+**Re-judge with Sonnet** (`data/synthetic/candidates/full-v3.2-haiku-rejudge-j4-sonnet/`, judge v4,
+default temperature): **85 are kept and 47 flip**, all because of a label mismatch and
+none because of evidence or an error. Cost 2.12 USD (previous estimate 2.07), 318 s.
 
-| Campo | Previstos | Reales | Aciertos por índice | Dirección real |
+| Field | Predicted | Actual | Hits by index | Actual direction |
 | --- | ---: | ---: | ---: | --- |
-| intent | 31 (cota) | 2 | 0 | `extra_charge_on_statement` → `card_payment_not_recognised` (2) |
+| intent | 31 (bound) | 2 | 0 | `extra_charge_on_statement` → `card_payment_not_recognised` (2) |
 | resolved | 5 | 9 | 2 | false → true (9) |
-| escalación | 0 | 0 | 0 | — |
-| inicio | 36 | 30 | 30 | negative → neutral (30) |
-| final | 27 | 10 | 6 | positive → neutral 8, negative → neutral 1, neutral → positive 1 |
+| escalation | 0 | 0 | 0 | — |
+| start | 36 | 30 | 30 | negative → neutral (30) |
+| end | 27 | 10 | 6 | positive → neutral 8, negative → neutral 1, neutral → positive 1 |
 
-- Cuatro candidatos cambian en dos campos.
-- Ningún campo supera 2 × previstos + 5.
-- Los dos cambios de intent son de descripciones que **no** cambiaron entre v1 y v2
-  (`synth-v4-42-079`, `synth-v4-42-092`): se deben al modelo del juez, no a la taxonomía.
-- Los 30 cambios de inicio son todos negativo → neutral y todos estaban previstos: el
-  generador 3.2 escribía aperturas tranquilas para inicios negativos, y con la guía v2 ese tono
-  es neutral.
+- Four candidates flip in two fields.
+- No field exceeds 2 × predicted + 5.
+- The two intent flips are on descriptions that did **not** change between v1 and v2
+  (`synth-v4-42-079`, `synth-v4-42-092`): they are due to the judge's model, not to the taxonomy.
+- The 30 start flips are all negative → neutral and all were predicted: generator
+  3.2 wrote calm openings for negative starts, and with guide v2 that tone
+  is neutral.
 
-**Parada antes de regenerar:** 47 cambios superan el límite acordado de 45, así que no se
-regeneró ni se fusionó nada. Tras el re-juicio, 12 intents se quedan sin candidatos, que se suman
-a los 5 que ya faltaban.
+**Stop before regenerating:** 47 flips exceed the agreed limit of 45, so nothing was
+regenerated or merged. After the re-judge, 12 intents are left without candidates, in addition
+to the 5 that were already missing.
 
-**Decisión de Ander (2026-10-25): se aceptan los 47 cambios** como el efecto esperado de la guía v2.
-- Ningún campo superó su propio límite (2 × previstos + 5).
-- Los 30 cambios de inicio estaban todos previstos.
-- El límite total de 45 era una cifra aproximada, fijada antes de tener la predicción.
+**Ander's decision (2026-10-25): the 47 flips are accepted** as the expected effect of guide v2.
+- No field exceeded its own limit (2 × predicted + 5).
+- The 30 start flips were all predicted.
+- The total limit of 45 was an approximate figure, set before the prediction was available.
 
-No cambia ningún dato. Los 47 huecos cambiados, más los 18 sin rellenar, quedan pendientes de
-regenerar. **La regeneración se aplaza a noviembre por presupuesto.** Los dos cambios de intent
-(`synth-v4-42-079` y `synth-v4-42-092`) se revisan a mano antes.
+No data changes. The 47 flipped slots, plus the 18 unfilled ones, remain to be
+regenerated. **Regeneration is postponed to November for budget reasons.** The two intent flips
+(`synth-v4-42-079` and `synth-v4-42-092`) are reviewed by hand first.
 
-**Revisión humana de las dos alarmas de intent (Ander, 2026-10-25): el juez acierta en las dos.**
-En ambas el cliente no reconoce el cargo, que es `card_payment_not_recognised`, y nada indica una
-comisión adicional sobre una compra conocida. El inicio de 079 es un informe tranquilo, así que
-también acierta con el neutral. El juez Haiku anterior las había aceptado erróneamente.
-**Causa raíz en la taxonomía:** la descripción de `extra_charge_on_statement` dice «unexplained»,
-lo que se solapa con «not recognised» de `card_payment_not_recognised`.
+**Human review of the two intent alarms (Ander, 2026-10-25): the judge is right in both.**
+In both, the customer does not recognise the charge, which is `card_payment_not_recognised`, and nothing indicates an
+additional fee on a known purchase. The start of 079 is a calm report, so
+the judge is also right about neutral. The earlier Haiku judge had wrongly accepted them.
+**Root cause in the taxonomy:** the description of `extra_charge_on_statement` says "unexplained",
+which overlaps with "not recognised" in `card_payment_not_recognised`.
 
-**Pendiente para noviembre, antes de regenerar:**
-1. Auditar ese par contra el split de train de Banking77, en local.
-2. Si se confirma el solapamiento, crear las descripciones de intent v3 como versión nueva, sin
-   tocar la v2, con un juez nuevo ligado a ellas.
+**Pending for November, before regenerating:**
+1. Audit that pair against the Banking77 train split, locally.
+2. If the overlap is confirmed, create the v3 intent descriptions as a new version, without
+   touching v2, with a new judge bound to them.
 
-**Auditoría del par (2026-10-29, local, sin llamadas).** Split de train de Banking77 en caché
-local (9.993 frases); recuentos por expresiones regulares simples, sin guardar textos.
+**Audit of the pair (2026-10-29, local, no calls).** Banking77 train split in the local
+cache (9,993 utterances); counts by simple regular expressions, without storing texts.
 
-| Rasgo | `extra_charge_on_statement` (166) | `card_payment_not_recognised` (168) | `card_payment_fee_charged` (187) |
+| Trait | `extra_charge_on_statement` (166) | `card_payment_not_recognised` (168) | `card_payment_fee_charged` (187) |
 | --- | ---: | ---: | ---: |
-| Importe de una unidad (£1, $1, «a pound») | 125 | 0 | 0 |
-| «extra», «additional», «overcharged» | 94 | 1 | 69 |
-| «fee» | 50 | 0 | 138 |
-| Pendiente o retenido | 20 | 1 | 2 |
-| No lo hizo o no lo reconoce | 10 | 130 | 1 |
-| Comercio o nombre desconocido | 1 | 20 | 3 |
-| Fraude o alguien con acceso | 2 | 24 | 0 |
-| Congelar o cancelar la tarjeta | 0 | 12 | 0 |
-| Pagó con la tarjeta | 0 | 18 | 117 |
+| Amount of one unit (£1, $1, "a pound") | 125 | 0 | 0 |
+| "extra", "additional", "overcharged" | 94 | 1 | 69 |
+| "fee" | 50 | 0 | 138 |
+| Pending or held | 20 | 1 | 2 |
+| Did not make it or does not recognise it | 10 | 130 | 1 |
+| Unknown merchant or name | 1 | 20 | 3 |
+| Fraud or someone with access | 2 | 24 | 0 |
+| Freeze or cancel the card | 0 | 12 | 0 |
+| Paid with the card | 0 | 18 | 117 |
 
-- **Se confirma el solapamiento.** `extra_charge_on_statement` trata de un cargo o comisión extra
-  pequeño, casi siempre de una unidad y a veces pendiente, sin compra ni comercio detrás; solo 4 de
-  166 no mencionan importe, «extra» ni «fee». `card_payment_not_recognised` trata de un pago a un
-  comercio que el cliente no hizo o no reconoce, a menudo con miedo al fraude, y nunca nombra un
-  importe ni una comisión. La v2 no recoge el rasgo dominante del primero («unexplained» y «on the
-  statement» son justo lo que comparten). La zona gris real es pequeña: 21 ejemplos de
-  `extra_charge_on_statement` dicen no reconocer el cargo, y 19 de ellos citan el importe de una
-  unidad; 30 de `card_payment_not_recognised` hablan solo de un pago «strange» o «random».
-- **Segundo solapamiento, de redacción:** `card_payment_fee_charged` v2 dice «unexpected extra fee».
-  Sus ejemplos se anclan en pagar con la tarjeta (117/187), que nunca aparece en
-  `extra_charge_on_statement`. Basta con excluirlo desde la descripción de este; la de
-  `card_payment_fee_charged` no cambia.
-- **Sin solapamiento:** `cash_withdrawal_not_recognised` (131/160 citan efectivo o cajero) y
-  `direct_debit_payment_not_recognised` (130/182 citan «direct debit») están anclados en su canal,
-  igual que los dos intents de tipo de cambio «unexpected» (163/167 y 125/163 citan el tipo).
+- **The overlap is confirmed.** `extra_charge_on_statement` is about a small extra charge or
+  fee, almost always of one unit and sometimes pending, with no purchase or merchant behind it; only 4 of
+  166 mention no amount, "extra" or "fee". `card_payment_not_recognised` is about a payment to a
+  merchant that the customer did not make or does not recognise, often with fear of fraud, and never names an
+  amount or a fee. v2 does not capture the dominant trait of the first ("unexplained" and "on the
+  statement" are precisely what they share). The real grey area is small: 21 examples of
+  `extra_charge_on_statement` say they do not recognise the charge, and 19 of them cite the amount of one
+  unit; 30 of `card_payment_not_recognised` speak only of a "strange" or "random" payment.
+- **Second overlap, of wording:** `card_payment_fee_charged` v2 says "unexpected extra fee".
+  Its examples are anchored in paying with the card (117/187), which never appears in
+  `extra_charge_on_statement`. Excluding it in the latter's description is enough; that of
+  `card_payment_fee_charged` does not change.
+- **No overlap:** `cash_withdrawal_not_recognised` (131/160 cite cash or an ATM) and
+  `direct_debit_payment_not_recognised` (130/182 cite "direct debit") are anchored in their channel,
+  as are the two "unexpected" exchange-rate intents (163/167 and 125/163 cite the rate).
 
-**Taxonomía v3 (propuesta, sin conectar).** `INTENT_DESCRIPTIONS_V3` en
-`scripts/synth/taxonomy.py`: es la v2 con dos descripciones nuevas.
-- `extra_charge_on_statement`: «A small extra charge or fee, often about one unit of currency and
+**Taxonomy v3 (proposed, not connected).** `INTENT_DESCRIPTIONS_V3` in
+`scripts/synth/taxonomy.py`: it is v2 with two new descriptions.
+- `extra_charge_on_statement`: "A small extra charge or fee, often about one unit of currency and
   sometimes still pending, shows on the statement and the customer asks what it is for; not a
-  payment to an unknown merchant, a fee caused by using the card to pay, or a duplicate.»
-- `card_payment_not_recognised`: «The customer says they did not make a card payment to a merchant,
+  payment to an unknown merchant, a fee caused by using the card to pay, or a duplicate."
+- `card_payment_not_recognised`: "The customer says they did not make a card payment to a merchant,
   or do not recognise the merchant, and may fear that someone else is using the card; a small extra
-  charge of unclear origin belongs elsewhere.»
+  charge of unclear origin belongs elsewhere."
 
-Ninguna contiene una frase de Banking77 ni comparte 6 palabras seguidas con ella
-(`scripts.synth.audit --descriptions-against … --taxonomy-version 3`, las mismas 13.069 frases
-locales de train y test). La v3 queda fuera de `DESCRIPTIONS`, así que ningún prompt, generador,
-juez ni escenario puede usarla todavía. Un test lo comprueba. «Una unidad» es un rasgo de
-Banking77, no de la banca en general; se acepta porque el objetivo es etiquetar como Banking77.
+Neither contains a Banking77 utterance or shares 6 consecutive words with one
+(`scripts.synth.audit --descriptions-against … --taxonomy-version 3`, the same 13,069 local
+train and test utterances). v3 stays out of `DESCRIPTIONS`, so no prompt, generator,
+judge or scenario can use it yet. A test checks this. "One unit" is a trait of
+Banking77, not of banking in general; it is accepted because the goal is to label as Banking77 does.
 
-**Candidatos afectados.** Los 6 huecos del plan v4 de estos tres intents ya tienen candidato.
-Con la v3 cambian las descripciones de 4 de los 132, y ninguno de los 85 mantenidos:
-- `synth-v4-42-079` (chat) y `synth-v4-42-092` (voz), de `extra_charge_on_statement`: son las dos
-  alarmas de intent y ya están entre los 47 cambiados.
-- `synth-v4-42-029` (voz) y `synth-v4-42-048` (chat), de `card_payment_not_recognised`: cambiaron
-  solo en inicio. El juez Sonnet confirmó su intent.
+**Affected candidates.** The 6 plan v4 slots of these three intents already have a candidate.
+With v3 the descriptions of 4 of the 132 change, and of none of the 85 kept:
+- `synth-v4-42-079` (chat) and `synth-v4-42-092` (voice), of `extra_charge_on_statement`: they are the two
+  intent alarms and are already among the 47 flipped.
+- `synth-v4-42-029` (voice) and `synth-v4-42-048` (chat), of `card_payment_not_recognised`: they flipped
+  only in the start. The Sonnet judge confirmed their intent.
 
-**Decisión de Ander (2026-10-29): se acepta la v3 tal como se propone**, incluida la redacción de
-«una unidad», porque se etiqueta como Banking77 y así queda documentado. La v3 sigue sin conectar
-hasta que se completen los pasos 1 y 2 del plan.
+**Ander's decision (2026-10-29): v3 is accepted as proposed**, including the wording of
+"one unit", because labeling follows Banking77 and this is documented here. v3 stays unconnected
+until steps 1 and 2 of the plan are completed.
 
-**Plan de noviembre, en este orden:**
-1. Guía de etiquetado v3: la v2 más este par en «Confusable intents», con las descripciones v3.
-2. Versiones nuevas del prompt del generador y del juez, ligadas a las descripciones v3 y a la
-   guía v3. Los prompts y jueces anteriores no cambian.
-3. Puerta nueva: los controles de la puerta v3 más un control válido y otro roto para este par.
-   Tiene que pasar todos los controles, con las mismas reglas: si falla, no se ajustan prompts ni
-   controles y no se sigue.
-4. Regenerar los 47 huecos cambiados y los 18 sin rellenar.
+**November plan, in this order:**
+1. Labeling guide v3: v2 plus this pair in "Confusable intents", with the v3 descriptions.
+2. New versions of the generator and judge prompts, bound to the v3 descriptions and to
+   guide v3. Earlier prompts and judges do not change.
+3. New gate: the controls of gate v3 plus one valid and one broken control for this pair.
+   It has to pass every control, with the same rules: if it fails, neither prompts nor
+   controls are adjusted and the work does not continue.
+4. Regenerate the 47 flipped slots and the 18 unfilled ones.
 
-## Generador 3.3 (2026-10-20): guía de etiquetado v1 y puerta v2
+## Generator 3.3 (2026-10-20): labeling guide v1 and gate v2
 
-**Guía de etiquetado.** `evals/datasets/labeling-guide-v1.md` es inmutable y se incrusta literalmente
-en `prompts/synthetic/v4.yaml` (generador) y `prompts/synthetic_judge/v3.yaml` (juez); un test lo
-comprueba. Define resolución, sentimiento, cortesía, escalación y evidencia, y describe las familias
-de intents confundibles. Cambiar una regla exige una guía v2 y prompts nuevos.
+**Labeling guide.** `evals/datasets/labeling-guide-v1.md` is immutable and is embedded verbatim
+in `prompts/synthetic/v4.yaml` (generator) and `prompts/synthetic_judge/v3.yaml` (judge); a test
+checks this. It defines resolution, sentiment, courtesy, escalation and evidence, and describes the families
+of confusable intents. Changing a rule requires a guide v2 and new prompts.
 
-**Cambio de definición de «resuelto»** (alineada con la resolución en el primer contacto). Antes, toda
-acción futura o pendiente contaba como no resuelta. Ahora un reembolso **procesado** con plazo, una
-tarjeta pedida o un PIN restablecido cuentan como **resueltos**: solo queda el tiempo de proceso o
-entrega. Las investigaciones, las decisiones de disputas, las llamadas posteriores y los traspasos a
-otro equipo o persona **siguen sin resolver**. Una escalación solo se resuelve si la persona que la
-recibe la resuelve en la misma conversación. El sentimiento es el tono del cliente, no el tema;
-informar con calma de algo malo es neutral, y la cortesía («thanks», «ok», «bye») es neutral.
+**Change in the definition of "resolved"** (aligned with first-contact resolution). Previously, every
+future or pending action counted as unresolved. Now a refund **processed** with a timeframe, a
+card ordered or a PIN reset count as **resolved**: only processing or delivery time
+remains. Investigations, dispute decisions, follow-up calls and handovers to
+another team or person **remain unresolved**. An escalation is resolved only if the person who
+receives it resolves it in the same conversation. Sentiment is the customer's tone, not the topic;
+calmly reporting something bad is neutral, and courtesy ("thanks", "ok", "bye") is neutral.
 
-**Taxonomía v2.** Se auditaron las 77 descripciones contra ejemplos de train de Banking77 (en local).
-Cambian 21:
-- Cuatro porque los ejemplos las contradecían:
-  - `get_physical_card` trata del PIN de una tarjeta nueva (105/106 ejemplos), no de obtener la tarjeta;
-  - `apple_pay_or_google_pay` trata sobre todo de recargas (103/126);
-  - `virtual_card_not_working` incluye tarjetas desechables;
-  - `visa_or_mastercard` incluye pedir una red concreta.
-- Catorce para desambiguar familias confundibles.
-- Tres solo para no compartir 6-gramas con ninguna frase de Banking77.
+**Taxonomy v2.** The 77 descriptions were audited against Banking77 train examples (locally).
+21 change:
+- Four because the examples contradicted them:
+  - `get_physical_card` is about the PIN of a new card (105/106 examples), not about getting the card;
+  - `apple_pay_or_google_pay` is mostly about top-ups (103/126);
+  - `virtual_card_not_working` includes disposable cards;
+  - `visa_or_mastercard` includes asking for a specific network.
+- Fourteen to disambiguate confusable families.
+- Three only so as not to share 6-grams with any Banking77 utterance.
 
-Ninguna descripción v2 contiene una frase de Banking77 ni comparte 6 palabras seguidas con ella
-(`scripts.synth.audit --descriptions-against`, 13.069 frases locales). La v1 compartía 6-gramas en 4
-descripciones. Cada versión del juez está ligada a su taxonomía (juez v2 con la v1, juez v3 con la
-v2), de modo que los veredictos antiguos siguen siendo verificables. **Simplificación conocida:**
-`get_physical_card` conserva su tipo (request) y su familia de PII (general), definidos cuando se
-creía que trataba de obtener una tarjeta física.
+No v2 description contains a Banking77 utterance or shares 6 consecutive words with one
+(`scripts.synth.audit --descriptions-against`, 13,069 local utterances). v1 shared 6-grams in 4
+descriptions. Each judge version is bound to its taxonomy (judge v2 to v1, judge v3 to
+v2), so old verdicts remain verifiable. **Known simplification:**
+`get_physical_card` keeps its kind (request) and its PII family (general), defined when it was
+believed to be about getting a physical card.
 
-**Cota superior.** Los candidatos admitidos son los casos en que generador y juez, aplicando la
-misma guía, coinciden con el objetivo. Las conversaciones reales ambiguas no pasan ese filtro, así
-que las métricas sobre golden-v1 son una cota superior para ellas.
+**Upper bound.** Admitted candidates are the cases in which generator and judge, applying the
+same guide, agree with the target. Real ambiguous conversations do not pass that filter, so
+the metrics on golden-v1 are an upper bound for them.
 
-**Puerta v2** (`tests/synth/judge_controls_v2.jsonl`): son los 10 controles anteriores, sin cambios
-(ninguno cambia de etiqueta con la guía), más 12 nuevos. Hay un control válido y otro roto en un solo
-campo para: inicio neutral y calmado en un problema; reembolso procesado con plazo; petición sin
-resolver por un obstáculo explícito; turno final solo de cortesía; par confundible
-(`top_up_by_card_charge`, y el PIN de `get_physical_card` frente a `order_physical_card`); y
-escalación resuelta por el supervisor en la conversación.
+**Gate v2** (`tests/synth/judge_controls_v2.jsonl`): these are the 10 earlier controls, unchanged
+(none changes label with the guide), plus 12 new ones. There is one valid control and another broken in a single
+field for: neutral, calm start in a problem; processed refund with a timeframe; request left
+unresolved by an explicit obstacle; final turn of courtesy only; confusable pair
+(`top_up_by_card_charge`, and the PIN of `get_physical_card` versus `order_physical_card`); and
+escalation resolved by the supervisor in the conversation.
 
-Resultado con Haiku y juez v3 (`data/synthetic/judge-checks/claude-haiku-4-5-gate-v2.json`): **21/22,
-no pasa** (0,145 USD, 53 s). Por campo: intent, resolved, escalación y final 22/22; inicio 21/22. El
-único fallo es `ctl-10`: el primer turno «My automatic top-up didn't trigger yesterday even though my
-balance went below the threshold. That's annoying.» es negativo en el control, y el juez lo lee como
-neutral. Con la regla «calmly reporting a bad event is neutral; negative needs expressed
-frustration», un «That's annoying» suave queda en el límite. Siguiendo la regla acordada, no se
-ajustaron prompts ni controles, y no se ejecutaron el re-juicio ni la regeneración.
+Result with Haiku and judge v3 (`data/synthetic/judge-checks/claude-haiku-4-5-gate-v2.json`): **21/22,
+does not pass** (0.145 USD, 53 s). By field: intent, resolved, escalation and end 22/22; start 21/22. The
+only failure is `ctl-10`: the first turn "My automatic top-up didn't trigger yesterday even though my
+balance went below the threshold. That's annoying." is negative in the control, and the judge reads it as
+neutral. With the rule "calmly reporting a bad event is neutral; negative needs expressed
+frustration", a mild "That's annoying" is borderline. Following the agreed rule, neither
+prompts nor controls were adjusted, and the re-judge and the regeneration were not run.
 
-## Ejecución completa 3.2 (2026-10-20): 150 escenarios del plan v4 con Haiku
+## Full 3.2 run (2026-10-20): 150 plan v4 scenarios with Haiku
 
-Antes de esta ejecución, el piloto 3.2 (`pilot-v3.2-haiku`, mismos primeros diez escenarios) admitió
-10/10 en 13 intentos (0,12 USD, 80 s), sin huecos sin rellenar ni estratos con el 100 % de rechazos,
-y se continuó. Ejecución completa: semilla 42, Haiku genera y juzga, `--max-cost-usd 5` (no se
-alcanzó), NER local, sin audio. Artefactos en `data/synthetic/candidates/full-v3.2-haiku/`.
-**Son candidatos, no golden-v1: 0 aprobaciones humanas.**
+Before this run, the 3.2 pilot (`pilot-v3.2-haiku`, same first ten scenarios) admitted
+10/10 in 13 attempts (0.12 USD, 80 s), with no unfilled slots or strata with 100% rejections,
+and work continued. Full run: seed 42, Haiku generates and judges, `--max-cost-usd 5` (not
+reached), local NER, no audio. Artifacts in `data/synthetic/candidates/full-v3.2-haiku/`.
+**They are candidates, not golden-v1: 0 human approvals.**
 
-| Métrica | Valor |
+| Metric | Value |
 | --- | ---: |
-| Admitidos (validadores + juez) | **132/150** |
-| Huecos sin rellenar | 18: 15 fallos sistemáticos y 3 tras agotar re-sorteos |
-| Intentos / rechazos | 264 / 132 (juez 100, `unowned_pii` 17, `escalation_evidence` 15) |
-| Campos fallidos según el juez | resolved 46, inicio 38, final 21, intent 13, escalación 4 |
-| Reparaciones de esqueleto | 22, todas corregidas |
-| Re-sorteos | 10 huecos, 7 rescatados |
-| Generación por hueco / por admitido | 7,6 s · 0,0075 USD / 8,6 s · 0,0086 USD |
-| Juez por hueco / por admitido | 3,4 s · 0,0080 USD / 3,9 s · 0,0091 USD |
-| Coste y tiempo totales | **2,34 USD · 27,8 min** (proyección central previa: 2,0–2,8 USD) |
+| Admitted (validators + judge) | **132/150** |
+| Unfilled slots | 18: 15 systematic failures and 3 after exhausting rerolls |
+| Attempts / rejections | 264 / 132 (judge 100, `unowned_pii` 17, `escalation_evidence` 15) |
+| Failed fields according to the judge | resolved 46, start 38, end 21, intent 13, escalation 4 |
+| Skeleton repairs | 22, all fixed |
+| Rerolls | 10 slots, 7 rescued |
+| Generation per slot / per admitted | 7.6 s · 0.0075 USD / 8.6 s · 0.0086 USD |
+| Judge per slot / per admitted | 3.4 s · 0.0080 USD / 3.9 s · 0.0091 USD |
+| Total cost and time | **2.34 USD · 27.8 min** (previous central projection: 2.0–2.8 USD) |
 
-Cuotas de los admitidos frente al plan: chat 88/100, voz 44/50; resueltos 64/75, no resueltos 68/75;
-escalación 28/30. **Faltan 5 intents** sin ningún candidato (`change_pin`, `get_physical_card`,
-`lost_or_stolen_phone`, `request_refund` y `top_up_by_card_charge`), así que no se cumple la
-cobertura de intents. golden-v1 no se puede exportar hasta resolver esos huecos.
+Quotas of the admitted samples against the plan: chat 88/100, voice 44/50; resolved 64/75, unresolved 68/75;
+escalation 28/30. **5 intents are missing**, without any candidate (`change_pin`, `get_physical_card`,
+`lost_or_stolen_phone`, `request_refund` and `top_up_by_card_charge`), so intent
+coverage is not met. golden-v1 cannot be exported until those slots are resolved.
 
-Rechazo por estrato (intentos / tasa / huecos agotados): info 52 / 23 % / 2; problem 130 / 50 % / 7;
-request 82 / **67 %** / 9. Por sentimiento: neutral→neutral 30 / **90 %** / 4; positive→neutral 6 /
-83 % / 1; negative→positive 51 / 71 % / 3; negative→negative 59 / 25 % / 0. Con 4 turnos del cliente
-los rechazos llegan al 59 %, frente al 39 % con 3. Ningún estrato llega al 100 %.
+Rejection by stratum (attempts / rate / exhausted slots): info 52 / 23% / 2; problem 130 / 50% / 7;
+request 82 / **67%** / 9. By sentiment: neutral→neutral 30 / **90%** / 4; positive→neutral 6 /
+83% / 1; negative→positive 51 / 71% / 3; negative→negative 59 / 25% / 0. With 4 customer turns
+rejections reach 59%, compared with 39% with 3. No stratum reaches 100%.
 
-Patrones en los huecos sin rellenar, para decidir antes de completar:
-- **Inicio neutral en problem** (17, 33, 35, 144): el juez lee la primera queja como negativa.
-- **Request sin resolver** (12, 62, 81, 90): el juez ve la acción completada, incluidos dos casos
-  raros neutral→positivo sin resolver.
-- **Confusión de intents vecinos** (11 y 39 `top_up_by_card_charge`, 113 `get_physical_card`).
-- **Final neutral tras resolución** (42, 64, 136) y escalaciones resueltas negative→positive (59, 99).
+Patterns in the unfilled slots, to be decided before completing:
+- **Neutral start in problem** (17, 33, 35, 144): the judge reads the first complaint as negative.
+- **Unresolved request** (12, 62, 81, 90): the judge sees the action completed, including two rare
+  unresolved neutral→positive cases.
+- **Confusion between neighbouring intents** (11 and 39 `top_up_by_card_charge`, 113 `get_physical_card`).
+- **Neutral end after resolution** (42, 64, 136) and resolved escalations negative→positive (59, 99).
 
-## Piloto 3.1 (2026-10-18): plan v3 con Haiku
+## Pilot 3.1 (2026-10-18): plan v3 with Haiku
 
-Primeros diez escenarios del plan v3, semilla 42. Haiku genera y juzga. `--max-cost-usd 0.50`
-(no se alcanzó). Artefactos en `data/synthetic/candidates/pilot-v3.1-haiku/`. **7/10 admitidos,
-0 aprobaciones humanas.** Como el plan cambió, estos diez escenarios no son los del piloto v3.
+First ten scenarios of plan v3, seed 42. Haiku generates and judges. `--max-cost-usd 0.50`
+(not reached). Artifacts in `data/synthetic/candidates/pilot-v3.1-haiku/`. **7/10 admitted,
+0 human approvals.** Because the plan changed, these ten scenarios are not those of the v3 pilot.
 
-| Métrica | Valor |
+| Metric | Value |
 | --- | ---: |
-| Admitidos / huecos sin rellenar | 7 / 3 (005, 007, 008) |
-| Intentos / rechazos | 36 / 29, todos `label_mismatch` del juez |
-| Re-sorteos / rescatados | 3 huecos / 0 |
-| Campos fallidos | final 13, resolved 10, inicio 9, intent 1 |
-| Generación por hueco (media) | 13.9 s · 0.0143 USD |
-| Juez por hueco (media) | 8.0 s · 0.0187 USD |
-| Coste por admitido (gen. + juez) | 0.047 USD |
-| Coste y tiempo totales | 0.331 USD · 221 s |
+| Admitted / unfilled slots | 7 / 3 (005, 007, 008) |
+| Attempts / rejections | 36 / 29, all `label_mismatch` from the judge |
+| Rerolls / rescued | 3 slots / 0 |
+| Failed fields | end 13, resolved 10, start 9, intent 1 |
+| Generation per slot (mean) | 13.9 s · 0.0143 USD |
+| Judge per slot (mean) | 8.0 s · 0.0187 USD |
+| Cost per admitted (gen. + judge) | 0.047 USD |
+| Total cost and time | 0.331 USD · 221 s |
 
-| Estrato `intent_kind` | Intentos | Rechazos | Huecos | Agotados |
+| `intent_kind` stratum | Attempts | Rejections | Slots | Exhausted |
 | --- | ---: | ---: | ---: | ---: |
 | info | 27 | 27 | 3 | **3** |
 | problem | 5 | 2 | 3 | 0 |
 | request | 4 | 0 | 4 | 0 |
 
-Todos los problem/request se admitieron, y ningún escenario informativo. Cada hueco falla siempre
-en el mismo campo, en los nueve intentos:
-- **005** `receiving_money`, sin resolver, neutral→neutral: el juez ve la pregunta respondida (`resolved`).
-- **007** `fiat_currency_support`, inicio positivo: el juez lee el primer turno como neutral.
-- **008** `visa_or_mastercard`, resuelto, final neutral: el texto termina en positivo.
+All problem/request scenarios were admitted, and no informational one. Each slot always fails
+in the same field, in all nine attempts:
+- **005** `receiving_money`, unresolved, neutral→neutral: the judge sees the question answered (`resolved`).
+- **007** `fiat_currency_support`, positive start: the judge reads the first turn as neutral.
+- **008** `visa_or_mastercard`, resolved, neutral end: the text ends positive.
 
-Los re-sorteos de atributos libres no corrigen una combinación de etiquetas poco plausible, y
-aquí costaron 27 intentos (~0,25 USD). Las reglas para info (pregunta sin resolver, inicio positivo,
-final neutral tras respuesta) necesitan revisión antes de escalar. Queda pendiente decidirlo.
-Admitidos por atributos: 5/7 de «busy customer», 6/7 con ruido ligero y 5/7 con 3 turnos;
-la muestra es pequeña.
+Rerolling free attributes does not fix an implausible label combination, and
+here it cost 27 attempts (~0.25 USD). The rules for info (unresolved question, positive start,
+neutral end after an answer) need review before scaling up. That decision is still pending.
+Admitted by attribute: 5/7 "busy customer", 6/7 with light noise and 5/7 with 3 turns;
+the sample is small.
 
-## Pilotos v3 del generador 3.0.0, plan v2 (2026-10-18)
+## Generator 3.0.0 v3 pilots, plan v2 (2026-10-18)
 
-Mismos diez escenarios de la semilla 42, generador 3.0.0, NER local, deadline de 120 s por
-muestra y **el mismo juez para ambos**: `claude-haiku-4-5` con `synthetic_judge/v2`. Solo cambia
-el generador. Artefactos en `data/synthetic/candidates/pilot-v3-{haiku,qwen}/`. **0 aprobaciones
-humanas**: son candidatos pendientes de revisión.
+Same ten scenarios of seed 42, generator 3.0.0, local NER, a deadline of 120 s per
+sample and **the same judge for both**: `claude-haiku-4-5` with `synthetic_judge/v2`. Only the
+generator changes. Artifacts in `data/synthetic/candidates/pilot-v3-{haiku,qwen}/`. **0 human
+approvals**: they are candidates pending review.
 
-| Métrica | Haiku genera | qwen3:8b genera |
+| Metric | Haiku generates | qwen3:8b generates |
 | --- | ---: | ---: |
-| Admitidos (validadores + juez) | **8/10** | 4/10 |
-| Admitidos en el primer intento | 5/10 | 1/10 |
-| Intentos / rechazos | 17 / 9 | 26 / 22 |
-| Rechazos del juez (`label_mismatch`) | 8 | 14 |
-| Rechazos de validadores | 1 `escalation_evidence` | 6 `escalation_evidence`, 2 `skeleton_mismatch` |
-| Campos fallidos según el juez | inicio 4, final 3, resolved 2 | resolved 7, intent 5, inicio 3, final 2 |
-| Reparaciones / corregidas | 0 / 0 | 2 / 0 |
-| Pendientes | 007, 008 | 000, 001, 004, 005, 006, 008 |
-| Generación por escenario (media) | 6.8 s · 0.0066 USD | 15.6 s · 0 USD (local) |
-| Juez por escenario (media) | 3.8 s · 0.0087 USD | 4.4 s · 0.0096 USD |
-| Generación por admitido | 8.4 s · 0.0082 USD | 38.9 s · 0 USD |
-| Juez por admitido | 4.8 s · 0.0108 USD | 11.1 s · 0.0240 USD |
-| Coste total del piloto | 0.152 USD | 0.096 USD |
+| Admitted (validators + judge) | **8/10** | 4/10 |
+| Admitted on the first attempt | 5/10 | 1/10 |
+| Attempts / rejections | 17 / 9 | 26 / 22 |
+| Judge rejections (`label_mismatch`) | 8 | 14 |
+| Validator rejections | 1 `escalation_evidence` | 6 `escalation_evidence`, 2 `skeleton_mismatch` |
+| Failed fields according to the judge | start 4, end 3, resolved 2 | resolved 7, intent 5, start 3, end 2 |
+| Repairs / fixed | 0 / 0 | 2 / 0 |
+| Pending | 007, 008 | 000, 001, 004, 005, 006, 008 |
+| Generation per scenario (mean) | 6.8 s · 0.0066 USD | 15.6 s · 0 USD (local) |
+| Judge per scenario (mean) | 3.8 s · 0.0087 USD | 4.4 s · 0.0096 USD |
+| Generation per admitted | 8.4 s · 0.0082 USD | 38.9 s · 0 USD |
+| Judge per admitted | 4.8 s · 0.0108 USD | 11.1 s · 0.0240 USD |
+| Total pilot cost | 0.152 USD | 0.096 USD |
 
-El esqueleto elimina los fallos de PII que bloquearon v2: ningún rechazo por
-`pii_placement`/`placeholder_inventory` en 43 intentos. Los rechazos restantes son semánticos y
-los detecta el juez; no hubo timeouts ni errores LLM. qwen3:8b no consigue escribir la petición
-explícita de escalación (6/6 rechazos léxicos en 001 y 006). En ambos generadores, el escenario 008
-(inicio negativo en una pregunta informativa de `visa_or_mastercard`) falla siempre en el
-sentimiento inicial, y Haiku tiende a cerrar con un final positivo cuando el objetivo es neutral (007).
+The skeleton removes the PII failures that blocked v2: no rejection for
+`pii_placement`/`placeholder_inventory` in 43 attempts. The remaining rejections are semantic and
+are detected by the judge; there were no timeouts or LLM errors. qwen3:8b does not manage to write the explicit
+escalation request (6/6 lexical rejections in 001 and 006). In both generators, scenario 008
+(negative start in an informational question of `visa_or_mastercard`) always fails on the
+initial sentiment, and Haiku tends to close with a positive end when the target is neutral (007).
 
-Observaciones preliminares sobre candidatos de Haiku, **no decisiones de revisión**:
-`001` resulta forzado porque el plan de PII exige un IBAN en un top-up con tarjeta; en `003` el
-agente ofrece derivar el caso al equipo de pagos, aunque el prompt pide no ofrecer escalación
-(la etiqueta del cliente sigue siendo correcta); en `002` el final positivo es moderado.
-No se ha generado nada más allá de estos diez escenarios ni se ha renderizado audio.
+Preliminary observations on Haiku candidates, **not review decisions**:
+`001` feels forced because the PII plan requires an IBAN in a card top-up; in `003` the
+agent offers to refer the case to the payments team, although the prompt asks not to offer escalation
+(the customer's label is still correct); in `002` the positive end is moderate.
+Nothing has been generated beyond these ten scenarios and no audio has been rendered.
 
-## Piloto v2: resultado bloqueante (2026-10-04)
+## Pilot v2: blocking result (2026-10-04)
 
-Se ejecutaron exactamente los diez escenarios iniciales de la semilla 42 con Qwen3:8b
-Q4_K_M, `reasoning=false`, NER local y deadline de 120 s por muestra. **Ninguno superó
-el proceso completo**: no hay candidatos que mostrar como aprobados por el juez ni
-muestras disponibles para revisión humana. No se generaron casos adicionales ni se
-relajaron criterios para completar la cuota. No se renderizó audio nuevo.
+Exactly the first ten scenarios of seed 42 were run with Qwen3:8b
+Q4_K_M, `reasoning=false`, local NER and a deadline of 120 s per sample. **None passed
+the whole process**: there are no candidates to show as approved by the judge and no
+samples available for human review. No additional cases were generated and no
+criteria were relaxed to complete the quota. No new audio was rendered.
 
-Artefactos: `data/synthetic/candidates/pilot-v2/{run.json,attempts.jsonl,report.json}`;
-las vistas `conversations.jsonl` y `labels.jsonl` están vacías deliberadamente. No existe
-ledger de candidatos aceptados ni revisión humana de este piloto.
+Artifacts: `data/synthetic/candidates/pilot-v2/{run.json,attempts.jsonl,report.json}`;
+the `conversations.jsonl` and `labels.jsonl` views are deliberately empty. There is no
+ledger of accepted candidates and no human review of this pilot.
 
-| Métrica | Resultado |
+| Metric | Result |
 | --- | --- |
-| Escenarios / intentos | 10 / 30 (tres por escenario) |
-| Admitidos por validadores y juez | 0 |
-| Rechazados por validadores | 28/30 = 93.33 % |
-| Rechazados por juez | 2/30 = 6.67 %; 2/2 de los que llegaron al juez |
-| Rechazo total | 100 % |
-| Timeout / errores LLM | 0 / 0 |
-| Tiempo acumulado de intentos | 119.889 s |
-| Media por intento / por escenario | 3.996 s / 11.989 s |
-| Tokens reportados entrada / salida | 25,933 / 5,190 |
-| Coste de API | 0 USD |
+| Scenarios / attempts | 10 / 30 (three per scenario) |
+| Admitted by validators and judge | 0 |
+| Rejected by validators | 28/30 = 93.33% |
+| Rejected by judge | 2/30 = 6.67%; 2/2 of those that reached the judge |
+| Total rejection | 100% |
+| Timeout / LLM errors | 0 / 0 |
+| Accumulated attempt time | 119.889 s |
+| Mean per attempt / per scenario | 3.996 s / 11.989 s |
+| Reported input / output tokens | 25,933 / 5,190 |
+| API cost | 0 USD |
 
-Motivos: ubicación de PII 13, inventario de placeholders 11, bloques repetidos 2,
-turno repetido 1, PII no insertada por código 1, etiquetas incompatibles según el juez 1,
-y evidencia inválida del juez 1. Ambos veredictos marcaron incompatibilidad en resolución
-y solicitud de escalación; en uno, la evidencia del sentimiento final señaló al agente.
-Los registros guardan modelo, prompt, veredictos y hashes, no el texto rechazado.
+Reasons: PII placement 13, placeholder inventory 11, repeated blocks 2,
+repeated turn 1, PII not inserted by code 1, incompatible labels according to the judge 1,
+and invalid judge evidence 1. Both verdicts flagged incompatibility in resolution
+and escalation request; in one, the evidence for the final sentiment pointed to the agent.
+The records store model, prompt, verdicts and hashes, not the rejected text.
 
-| Índice | Canal | Segundos acumulados |
+| Index | Channel | Accumulated seconds |
 | --- | --- | ---: |
 | 000 | chat | 23.132 |
-| 001 | chat, escalación | 11.202 |
-| 002 | voz | 10.618 |
+| 001 | chat, escalation | 11.202 |
+| 002 | voice | 10.618 |
 | 003 | chat | 10.687 |
 | 004 | chat | 8.324 |
-| 005 | voz | 15.103 |
-| 006 | chat, escalación | 9.880 |
+| 005 | voice | 15.103 |
+| 006 | chat, escalation | 9.880 |
 | 007 | chat | 10.967 |
-| 008 | voz | 11.266 |
+| 008 | voice | 11.266 |
 | 009 | chat | 8.711 |
 
-Los 119.889 s son la suma del piloto, **no un timeout global**; cada escenario quedó muy
-por debajo de su límite. Las distribuciones de aceptados están vacías, no se rellenan con
-las etiquetas planificadas. V2 y el prompt del juez v1 ya fueron utilizados y permanecen
-inmutables a partir de este ensayo.
+The 119.889 s are the sum for the pilot, **not a global timeout**; each scenario stayed well
+below its limit. The distributions of accepted samples are empty; they are not filled in with
+the planned labels. V2 and the judge v1 prompt have already been used and remain
+immutable from this trial onwards.
 
-Queda bloqueada la petición de mostrar tres muestras que hayan pasado el juez. Antes de
-otro piloto se propone fijar la estructura de cada turno también en la salida estructurada
-(o ensamblarla por código) y comprobar la interpretación de objetivos booleanos del juez
-con casos controlados. No se puede atribuir este resultado solo a `reasoning=false` sin
-un experimento comparativo. Cualquier cambio de prompt requerirá nuevas versiones y el
-siguiente ensayo necesita el OK del usuario; no se cambian etiquetas para aceptar textos.
+The request to show three samples that passed the judge remains blocked. Before
+another pilot, the proposal is to fix the structure of each turn in the structured output as well
+(or assemble it in code) and to check the judge's interpretation of boolean targets
+with controlled cases. This result cannot be attributed to `reasoning=false` alone without
+a comparative experiment. Any prompt change will require new versions, and the
+next trial needs the user's OK; labels are not changed in order to accept texts.
 
-## Piloto histórico v1 (2026-10-04)
+## Historical pilot v1 (2026-10-04)
 
-Equipo: WSL2/Linux, RTX 5060 Laptop de 8151 MiB; Ollama `qwen3:8b` Q4_K_M, digest registrado
-por muestra; NER `en_core_web_lg` 3.8.0. **10 candidatos, 0 aprobaciones humanas** en
-`data/synthetic/candidates/pilot-v1.1/`; no se ha generado el resto ni publicado `golden-v1`.
+Machine: WSL2/Linux, RTX 5060 Laptop with 8151 MiB; Ollama `qwen3:8b` Q4_K_M, digest recorded
+per sample; NER `en_core_web_lg` 3.8.0. **10 candidates, 0 human approvals** in
+`data/synthetic/candidates/pilot-v1.1/`; the rest has not been generated and `golden-v1` has not been published.
 
-El preflight `pilot-v1/`, generador 1.0.0, se abortó tras ocho intentos completados rechazados
-(siete por longitud, uno por escalación). Conserva su ledger y una nota de interrupción;
-el consumo/latencia del intento en vuelo no se conoce. Una regresión offline reproduce el
-problema: el esquema permitía 6–10 turnos aunque el escenario exigiese diez. El generador
-1.0.1 fija la longitud exacta en el esquema estructurado; los mismos diez escenarios se
-repitieron en un directorio nuevo, sin cambiar etiquetas ni ocultar el preflight.
+The preflight `pilot-v1/`, generator 1.0.0, was aborted after eight completed, rejected attempts
+(seven for length, one for escalation). It keeps its ledger and an interruption note;
+the usage/latency of the in-flight attempt is unknown. An offline regression test reproduces the
+problem: the schema allowed 6–10 turns even though the scenario required ten. Generator
+1.0.1 fixes the exact length in the structured schema; the same ten scenarios were
+repeated in a new directory, without changing labels or hiding the preflight.
 
-| Métrica del piloto 1.0.1 | Valor |
+| Metric of the 1.0.1 pilot | Value |
 | --- | --- |
-| Canales / intents | 7 chat, 3 voz; 10 intents distintos |
-| Intentos / rechazos automáticos | 15 / 5 (33.33 %) |
-| Causas de rechazo | 1 error LLM por timeout, 1 escalación, 1 inventario PII, 2 orden de roles |
-| Tiempo acumulado de intentos | 580.276 s (incluye un timeout de 300 s) |
-| Media por candidato, incluidos rechazos | 58.028 s |
-| Media del intento aceptado solamente | 22.556 s |
-| Tokens reportados, entrada / salida | 7,995 / 13,226 |
-| Coste de API | 0 USD, Ollama local |
-| Resueltos / no resueltos | 3 / 7 |
-| Solicitudes de escalación | 2 |
-| Sentimiento por turno del cliente | 26 positivos, 5 neutrales, 11 negativos |
-| Spans PII | 24: tarjeta 5, IBAN 3, teléfono 3, email 6, cuenta 3, persona 4 |
+| Channels / intents | 7 chat, 3 voice; 10 distinct intents |
+| Attempts / automatic rejections | 15 / 5 (33.33%) |
+| Rejection causes | 1 LLM error from a timeout, 1 escalation, 1 PII inventory, 2 role order |
+| Accumulated attempt time | 580.276 s (includes a timeout of 300 s) |
+| Mean per candidate, rejections included | 58.028 s |
+| Mean of the accepted attempt only | 22.556 s |
+| Reported tokens, input / output | 7,995 / 13,226 |
+| API cost | 0 USD, local Ollama |
+| Resolved / unresolved | 3 / 7 |
+| Escalation requests | 2 |
+| Sentiment per customer turn | 26 positive, 5 neutral, 11 negative |
+| PII spans | 24: card 5, IBAN 3, phone 3, email 6, account 3, person 4 |
 
-Los tokens del timeout no fueron reportados por el proveedor: cero en ese intento significa
-**uso no recibido**, no ausencia de computación. Los contadores son consumo reportado, no una
-medida exacta del trabajo interrumpido. Para proveedores de pago, un fallo LLM deja el coste
-como desconocido (`null`) en lugar de asumir gratuidad. La medición de generación excluye
-carga inicial de NER, descarga de modelos y TTS; no es una garantía de rendimiento futuro.
+The provider did not report the timeout's tokens: zero in that attempt means
+**usage not received**, not an absence of computation. The counters are reported usage, not an
+exact measure of the interrupted work. For paid providers, an LLM failure leaves the cost
+as unknown (`null`) instead of assuming it is free. The generation measurement excludes
+the initial NER load, model downloads and TTS; it is not a guarantee of future performance.
 
-Los tres WAV se renderizaron realmente con Piper 1.3.0 en CPU: 109.0865 s de audio en
-15.903 s de render por turnos, excluyendo carga de modelos. El manifiesto de referencia está
-versionado como `audio-manifest.json`; los WAV permanecen en `data/generated/synthetic/pilot-v1.1/`
-y están ignorados por Git. No se ejecutó inferencia ASR real en este piloto.
+The three WAV files were actually rendered with Piper 1.3.0 on CPU: 109.0865 s of audio in
+15.903 s of rendering by turns, excluding model loading. The reference manifest is
+versioned as `audio-manifest.json`; the WAV files remain in `data/generated/synthetic/pilot-v1.1/`
+and are ignored by Git. No real ASR inference was run in this pilot.
 
-El piloto precede al pin preventivo de tzdata: usó 2026.5 y conserva honestamente el hash del
-lock de aquella ejecución. El entorno final usa 2025.2; los tests regeneran toda su PII con
-las semillas guardadas y comprueban igualdad exacta. No se han reescrito las huellas históricas.
-Un nuevo experimento requiere un directorio nuevo; `--resume` rechaza un lock distinto.
+The pilot predates the preventive tzdata pin: it used 2026.5 and honestly keeps the hash of the
+lock from that run. The final environment uses 2025.2; the tests regenerate all its PII with
+the stored seeds and check exact equality. The historical fingerprints have not been rewritten.
+A new experiment requires a new directory; `--resume` rejects a different lock.
 
-**La validación automática no certifica coherencia semántica.** La inspección preliminar,
-sin registrar decisiones en nombre de Ander, encontró:
+**Automatic validation does not certify semantic coherence.** The preliminary inspection,
+without recording decisions on Ander's behalf, found:
 
-- `000`: envío de dinero, aunque el escenario pide `exchange_via_app`; varios turnos no
-  expresan claramente el sentimiento positivo asignado.
-- `001`: repite un bloque y emplea un PAN como tratamiento del cliente; la trayectoria
-  tampoco coincide claramente con la posición de la frustración.
-- `002`: `resolved=true`, pero el agente solo promete cerrar la cuenta próximamente;
-  varios turnos parecen neutrales, no positivos.
+- `000`: sending money, although the scenario asks for `exchange_via_app`; several turns do not
+  clearly express the assigned positive sentiment.
+- `001`: repeats a block and uses a PAN as a form of address for the customer; the trajectory
+  does not clearly match the position of the frustration either.
+- `002`: `resolved=true`, but the agent only promises to close the account soon;
+  several turns seem neutral, not positive.
 
-Estas observaciones no son aprobaciones/rechazos humanos. Los datos siguen siendo candidatos.
-Se recomienda revisar y ajustar prompt/modelo antes de escalar; no retocar sus etiquetas para
-hacerlos pasar. El checkpoint del piloto y su manifiesto deben conservarse al crear una nueva
-versión experimental. Queda pendiente el OK del usuario para cualquier ampliación.
+These observations are not human approvals/rejections. The data are still candidates.
+The recommendation is to review and adjust prompt/model before scaling up, and not to retouch their labels to
+make them pass. The pilot checkpoint and its manifest must be kept when creating a new
+experimental version. The user's OK is still pending for any extension.
 
-## Limitaciones y verificación
+## Limitations and verification
 
-- Solo inglés y dominio bancario; textos y voces artificiales, no tráfico real.
-- Una o dos muestras por intent no soportan estimaciones fiables de F1 por clase.
-- Cuotas artificiales, estilos/personas limitados y correlaciones del diseño; no sirven para
-  inferir prevalencias, riesgo calibrado ni métricas de negocio.
-- TTS neutro no reproduce necesariamente la prosodia emocional indicada por etiquetas textuales.
-- ASR puede perder PII hablada o cambiar segmentación; reportar esa pérdida por separado.
-- Escaneo automático, juez y revisión humana pueden fallar; no se afirma anotación infalible.
-- En `pilot-v3-haiku`, Haiku juzga texto generado por Haiku: hay riesgo de **autopreferencia**
-  (favorecer su propio estilo o compartir sus errores), así que su tasa de admisión puede estar
-  inflada frente a `pilot-v3-qwen`, que usa el mismo juez sobre otro generador. La puerta de
-  controles no mide ese sesgo; solo la revisión humana lo acota.
-- En pilotos anteriores, generador y juez usaban Qwen3:8b en contextos distintos. Sus
-  acuerdos no son una medición independiente de precisión ni una aprobación de ground truth.
-- El conjunto no debe usarse para entrenar ni calibrar T03/T02. Train/dev sintéticos son follow-up.
+- English and the banking domain only; artificial texts and voices, not real traffic.
+- One or two samples per intent do not support reliable per-class F1 estimates.
+- Artificial quotas, limited styles/personas and design correlations; they are not valid for
+  inferring prevalences, calibrated risk or business metrics.
+- Neutral TTS does not necessarily reproduce the emotional prosody indicated by textual labels.
+- ASR can lose spoken PII or change segmentation; report that loss separately.
+- Automatic scanning, judge and human review can fail; infallible annotation is not claimed.
+- In `pilot-v3-haiku`, Haiku judges text generated by Haiku: there is a risk of **self-preference**
+  (favouring its own style or sharing its errors), so its admission rate may be
+  inflated compared with `pilot-v3-qwen`, which uses the same judge on another generator. The control
+  gate does not measure that bias; only human review bounds it.
+- In earlier pilots, generator and judge used Qwen3:8b in different contexts. Their
+  agreements are not an independent measurement of accuracy or an approval of ground truth.
+- The set must not be used to train or calibrate T03/T02. Synthetic train/dev are a follow-up.
 
-Pruebas: fake models de `convintel.llm.testing`, sockets bloqueados, PCM ficticio para audio,
-exportadores OTel en memoria; sin Ollama, Anthropic, descargas ni generación real de corpus.
-La ejecución real de generación/audio solo ocurre mediante los CLI anteriores, nunca en pytest.
+Tests: fake models from `convintel.llm.testing`, blocked sockets, fictitious PCM for audio,
+in-memory OTel exporters; no Ollama, Anthropic, downloads or real corpus generation.
+Real generation/audio runs happen only through the CLIs above, never in pytest.
 
 ```bash
 uv sync
@@ -968,8 +968,8 @@ uv run pytest -q
 uv lock --check
 ```
 
-La decisión de audio regenerable sin DVC/LFS y revisión ligada al hash está propuesta para
-ADR-0007. El humano la incorporará en otra PR de docs; T06 no crea ni modifica ADR-0006.
+The decision on regenerable audio without DVC/LFS and hash-bound review is proposed for
+ADR-0007. The human will incorporate it in another docs PR; T06 does not create or modify ADR-0006.
 
 ## Generator 3.5: registered regeneration plan (2026-12-12)
 
