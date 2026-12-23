@@ -110,6 +110,7 @@ def retaxonomised(sample: Sample) -> Sample:
 
 
 def prepare_output(output: Path, spec: RejudgeRun, resume: bool) -> RejudgeRun:
+    """Check the recorded run without writing: the caller still has inputs to validate."""
     if output.exists():
         recorded = output / "run.json"
         if not resume or not recorded.is_file():
@@ -118,8 +119,12 @@ def prepare_output(output: Path, spec: RejudgeRun, resume: bool) -> RejudgeRun:
         if previous.model_dump(exclude=TIMING_FIELDS) != spec.model_dump(exclude=TIMING_FIELDS):
             raise ConvIntelError("Output exists; use --resume only for the same re-judge run")
         spec = spec.model_copy(update={"started_at": previous.started_at or spec.started_at})
-    else:
-        output.mkdir(parents=True)
+    return spec
+
+
+def start_output(output: Path, spec: RejudgeRun, resume: bool) -> RejudgeRun:
+    """First write of a run; call it only once nothing can reject the run any more."""
+    output.mkdir(parents=True, exist_ok=resume)
     spec = spec.model_copy(update={"started_at": spec.started_at or utc_now(), "finished_at": None})
     write_json(output / "run.json", spec)
     return spec
@@ -163,18 +168,18 @@ async def rejudge(
     samples = await asyncio.to_thread(load_samples, source)
     records = await asyncio.to_thread(read_jsonl, output / "rejudge.jsonl", RejudgeRecord)
     done = {record.id for record in records}
+    pending = [retaxonomised(s) for s in samples if s.conversation.id not in done]
+    await asyncio.to_thread(load_samples, output)  # an unreadable ledger must fail before writing
+    spec = await asyncio.to_thread(start_output, output, spec, resume)
     spent: float | None = 0.0
     stopped: Literal["max_cost"] | None = None
     with traced("synthetic.rejudge", version=VERSION) as span:
         span.set_attribute("model.id", client.model_id)
-        for original in samples:
-            if original.conversation.id in done:
-                continue
+        for sample in pending:
             if max_cost_usd is not None and (spent is None or spent >= max_cost_usd):
                 stopped = "max_cost"
                 break
             attempt_started_at = utc_now()
-            sample = retaxonomised(original)
             before = usage(client.model_id)
             start = time.perf_counter()
             judge: JudgeRecord | None = None

@@ -400,6 +400,7 @@ def report(
 def prepare_run(
     directory: Path, run: RunSpec, resume: bool
 ) -> tuple[RunSpec, list[Sample], list[Attempt]]:
+    """Read and check the recorded state without writing: the caller still has checks to make."""
     path = directory / "run.json"
     if directory.exists():
         if not resume or not path.is_file():
@@ -414,15 +415,18 @@ def prepare_run(
             matching = False
         if not matching:
             raise ConvIntelError("Resume configuration differs from the recorded run")
-    else:
-        directory.mkdir(parents=True)
     samples = load_samples(directory)
     if any(not reviewable(s) for s in samples):
         raise ConvIntelError("Current runs may contain only judge-passed, unchanged candidates")
-    attempts = read_jsonl(directory / "attempts.jsonl", Attempt)
+    return run, samples, read_jsonl(directory / "attempts.jsonl", Attempt)
+
+
+def start_run(directory: Path, run: RunSpec, resume: bool) -> RunSpec:
+    """First write of a run; call it only once nothing can reject the run any more."""
+    directory.mkdir(parents=True, exist_ok=resume)
     run = run.model_copy(update={"started_at": run.started_at or utc_now(), "finished_at": None})
-    write_json(path, run)
-    return run, samples, attempts
+    write_json(directory / "run.json", run)
+    return run
 
 
 def save_exports(directory: Path, samples: list[Sample], result: Report) -> None:
@@ -585,6 +589,7 @@ async def generate_run(
         if not indices or not set(indices) <= {s.index for s in plan}:
             raise ConvIntelError("--indices must be a nonempty subset of the first n scenarios")
         plan = tuple(s for s in plan if s.index in set(indices))
+    run = await asyncio.to_thread(start_run, directory, run, resume)
     spent: float | None = 0.0
     stopped: Literal["max_cost"] | None = None
     exhausted: set[str] = set()
