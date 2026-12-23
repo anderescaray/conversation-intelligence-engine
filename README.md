@@ -49,7 +49,7 @@ These figures are not worked out afterwards. They travel with every response:
 3. **Analyse in parallel.** A LangGraph graph runs sentiment, intent and summary on the redacted text only.
 4. **Answer.** The API returns one structured result, with partial results if a non-critical step failed.
 
-The design rule is *small model first, language model only where it adds something*. The intent classifier answers on its own when it is confident, which costs nothing per call. Below a calibrated threshold, a language model will choose among its top five candidates. That last part is still in progress (see Status).
+The design rule is *small model first, language model only where it adds something*. The intent classifier answers on its own when it is confident, which costs nothing per call. Below a calibrated threshold, a language model can choose among its top five candidates. That second opinion is built but switched off, because it made the results worse (see [The language model did not help](#the-language-model-did-not-help)).
 
 ## Engineering decisions
 
@@ -84,17 +84,42 @@ Longer reasoning is in the [architecture notes](docs/ARCHITECTURE.md) and the de
 
 Intent figures use single utterances from a public dataset, so expect real conversations to be harder. A golden set of synthetic conversations with known labels is being built to measure that.
 
+### The language model did not help
+
+The plan was to let a language model re-check the intents the classifier is unsure about. The pass criteria were written down and committed before any paid call. The check failed them, so it stays off:
+
+| Banking77 validation set | Classifier alone | With the language model |
+|---|---:|---:|
+| Accuracy on the 150 low-confidence utterances | **60.7 %** | 49.3 % |
+| Accuracy on all 1,002 utterances | **91.6 %** | 89.9 % |
+
+It fixed 21 wrong answers and broke 38 right ones, mostly by moving them to a label with a very similar meaning. It would also have added about $0.0016 and 1.2 seconds (median) to each low-confidence case. This was measured on single sentences with one model and one prompt, so it does not show what would happen on whole conversations. The language model was never run on the held-out test set, which is kept for a future version. Full report: [verifier-gate.md](training/intent/reports/verifier-gate.md).
+
+### Load tests, with stubbed models
+
+The real API and LangGraph graph were loaded with [Locust](loadtest/README.md) on one development machine. **Every model was replaced by a synthetic stand-in**, so these figures describe the service around the models. They are not production capacity and do not show that the targets are met.
+
+| 24 chat users sending at once | CPU work in a worker thread | CPU work on the event loop |
+|---|---:|---:|
+| Chat request, p95 | **200 ms** | 500 ms |
+| Event-loop delay, p95 | **2.8 ms** | 93.1 ms |
+
+Four 18-second runs made 6,197 requests, and all of them got the expected response, including the deliberately oversized and invalid ones.
+
+Prometheus rules and a Grafana dashboard now track four of the [service targets](docs/ARCHITECTURE.md#slos-initial-targets-revisited-after-load-tests): text latency, voice processing speed, error rate and cost per conversation. Latency, voice speed and error rate are approximations, explained in the [monitoring guide](infra/prometheus/README.md), which also shows how to load the rules. The rules were tested by replaying synthetic data, and no alert is sent to anyone yet.
+
 ## Status
 
 **Working today:** chat and SMS through the API, redaction, sentiment, intent, summary, tracing, metrics and dashboards, tested end to end with real models.
 
 **Not finished yet:**
 
-- The language-model verifier for low-confidence intents. It is built and runs behind `INTENT_VERIFIER_ENABLED`, but it is off: it failed its [pre-registered evaluation](training/intent/reports/verifier-gate.md), fixing 21 low-confidence cases and breaking 38 on Banking77 validation.
+- The language-model verifier for low-confidence intents. It is built, but `INTENT_VERIFIER_ENABLED` stays off after the [failed evaluation](#the-language-model-did-not-help).
 - The golden set and evaluation in CI.
 - Storing results in Postgres. Today the API returns them and keeps nothing.
 - Fetching call recordings from Twilio. Transcription works on audio files, but the recording webhook returns 503.
-- Cloud deployment, canary releases and load testing against the SLOs in the [architecture notes](docs/ARCHITECTURE.md).
+- Load testing with real models. The load tests so far use stubs, so production capacity is unknown.
+- Cloud deployment and canary releases.
 
 Known issues are tracked in [GitHub Issues](https://github.com/anderescaray/conversation-intelligence-engine/issues).
 
