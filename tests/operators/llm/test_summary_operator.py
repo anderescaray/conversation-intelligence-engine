@@ -1,7 +1,11 @@
 from datetime import UTC, datetime
 from typing import Any
+from unittest.mock import MagicMock
 
 import pytest
+from opentelemetry import trace
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+from opentelemetry.trace import StatusCode
 from pydantic import SecretStr
 
 from convintel.config import Settings
@@ -89,6 +93,26 @@ async def test_conversation_is_sent_inside_delimiters() -> None:
     assert snapshot == _CONVERSATION
 
 
+async def test_run_annotates_the_callers_span() -> None:
+    # The pipeline opens operator.summary with traced(); a span opened inside run() would
+    # duplicate it, and these attributes would land on the inner span instead.
+    operator, _ = _operator(
+        tool_answer(SummaryOutput, _SUMMARY, input_tokens=400, output_tokens=60)
+    )
+    parent = MagicMock(spec=trace.Span)
+    with trace.use_span(parent, end_on_exit=False):
+        result = await operator.run(_CONVERSATION)
+
+    attributes = {c.args[0]: c.args[1] for c in parent.set_attribute.call_args_list}
+    assert attributes["prompt.version"] == "summary/v1"
+    assert attributes["model.id"] == result.model_id
+    assert (attributes["llm.tokens.input"], attributes["llm.tokens.output"]) == (400, 60)
+    assert result.cost_usd is not None  # the default model has a known price
+    assert attributes["llm.cost_usd"] == pytest.approx(result.cost_usd)
+    assert "operator.version" not in attributes  # traced() sets it, once
+    assert all(turn.text not in repr(attributes) for turn in _CONVERSATION.turns)
+
+
 async def test_llm_failure_becomes_operator_error() -> None:
     invalid = {**_SUMMARY, "escalation_risk": 3}
     operator, _ = _operator(
@@ -97,3 +121,43 @@ async def test_llm_failure_becomes_operator_error() -> None:
     with pytest.raises(OperatorError) as info:
         await operator.run(_CONVERSATION)
     assert info.value.operator == "summary"
+
+
+async def test_warmup_accepts_a_valid_config_without_calling_the_llm(
+    spans: InMemorySpanExporter,
+) -> None:
+    operator, model = _operator()
+
+    await operator.warmup()
+
+    assert model.calls == []
+    (span,) = [s for s in spans.get_finished_spans() if s.name == "operator.summary.warmup"]
+    attributes = span.attributes or {}
+    assert attributes["model.id"] == "anthropic:claude-haiku-4-5"
+    assert attributes["prompt.version"] == "summary/v1"
+    assert span.status.status_code is not StatusCode.ERROR
+
+
+@pytest.mark.parametrize(
+    ("overrides", "message"),
+    [
+        ({}, "ANTHROPIC_API_KEY is not set"),
+        ({"llm_provider": "google"}, "not wired up"),
+    ],
+)
+async def test_warmup_fails_on_a_bad_llm_config_and_marks_the_span(
+    overrides: dict[str, Any], message: str, spans: InMemorySpanExporter
+) -> None:
+    # Built here, not in the parametrize list: collection runs before _isolated_env clears
+    # the shell's LLM variables.
+    settings = Settings(_env_file=None, **overrides)  # pyright: ignore[reportCallIssue]
+    operator = SummaryOperator(client=LLMClient(settings))
+
+    with pytest.raises(OperatorError, match=message) as info:
+        await operator.warmup()
+
+    assert info.value.operator == "summary"
+    (span,) = [s for s in spans.get_finished_spans() if s.name == "operator.summary.warmup"]
+    assert span.status.status_code is StatusCode.ERROR
+    assert (span.attributes or {})["error.type"] == "OperatorError"
+    assert not span.events

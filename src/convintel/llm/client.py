@@ -56,9 +56,12 @@ def _is_retryable(exc: BaseException) -> bool:
 
     Anthropic 5xx includes 529 `OverloadedError`, which is common under load and is not a
     subclass of `InternalServerError`, so the status code is checked instead of the class.
+    ChatOllama always streams, so the Ollama path surfaces raw httpx transport errors (connect
+    failures, resets, a body cut short) instead of the builtin `ConnectionError` that ollama
+    only maps to on non-streaming requests.
     """
     if isinstance(exc, ollama.ResponseError):
-        return exc.status_code == 429
+        return exc.status_code == 429 or exc.status_code >= 500
     if isinstance(exc, anthropic.APIStatusError):
         return exc.status_code == 429 or exc.status_code >= 500
     return isinstance(
@@ -66,6 +69,8 @@ def _is_retryable(exc: BaseException) -> bool:
         anthropic.RateLimitError
         | anthropic.APIConnectionError  # includes APITimeoutError
         | httpx.TimeoutException
+        | httpx.NetworkError  # connect, read, write and close failures
+        | httpx.RemoteProtocolError  # server closed the connection mid-response
         | ConnectionError
         | TimeoutError,
     )
@@ -132,6 +137,11 @@ class LLMClient:
         self._backoff_base_s = backoff_base_s
         self._sleep = sleep
         self._rand = rand
+
+    @property
+    def settings(self) -> Settings:
+        """The settings this client calls the provider with (callers validate them at startup)."""
+        return self._settings
 
     @property
     def model_id(self) -> str:

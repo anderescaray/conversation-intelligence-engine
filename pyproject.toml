@@ -6,10 +6,12 @@ readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "av>=15.1,<17",
+    "fastapi>=0.142,<1",
     "langchain>=1.4.3",
     "langchain-anthropic>=1.7.5",
     "langchain-core>=1.6.6",
     "langchain-ollama>=1.1.0",
+    "langgraph>=1.2.12",
     "numpy>=2.3,<3",
     "openinference-instrumentation-langchain>=0.1.78",
     "opentelemetry-api>=1.45.0",
@@ -22,13 +24,16 @@ dependencies = [
     "pydantic-settings>=2.4",
     "pyyaml>=6.0.3",
     "twilio>=9.8,<10",
+    "uvicorn>=0.54,<1",
 ]
 
 [dependency-groups]
 dev = [
     "faker==37.8.0",
+    "httpx2>=2.13,<3",
     "hypothesis>=6.168.3",
     "pre-commit>=4.0",
+    "promql-parser>=0.12.0",
     "pyright[nodejs]>=1.1.400",
     "pytest>=8.3",
     "pytest-asyncio>=0.24",
@@ -36,11 +41,18 @@ dev = [
     "types-pyyaml>=6.0.12.20260906",
     "tzdata==2025.2",
 ]
+loadtest = [
+    "locust>=2.48.0",
+]
 # Local model work only (torch, spaCy NER model); never installed by default or in CI.
 # See docs/adr/0005.
 ml = [
+    "datasets>=4",
     "en-core-web-lg",
     "faster-whisper>=1.2.1,<2",
+    "huggingface-hub>=1.0",
+    "matplotlib>=3.9",
+    "mlflow>=3.16,<4",
     "piper-tts==1.3.0",
     "torch>=2.7",
     "transformers>=5.18.0",
@@ -73,7 +85,7 @@ select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF", "ASYNC"]
 [tool.pyright]
 pythonVersion = "3.12"
 typeCheckingMode = "basic"
-include = ["src", "tests", "scripts"]
+include = ["src", "tests", "scripts", "training"]
 strict = ["src/convintel/contracts"]
 
 [tool.pytest.ini_options]

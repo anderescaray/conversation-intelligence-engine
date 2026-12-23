@@ -15,6 +15,8 @@ _ENV_VARS = (
     "GOOGLE_API_KEY",
     "OPENAI_API_KEY",
     "OLLAMA_BASE_URL",
+    "INTENT_VERIFIER_THRESHOLD",
+    "INTENT_VERIFIER_ENABLED",
 )
 
 
@@ -57,10 +59,12 @@ def test_empty_values_count_as_unset(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ANTHROPIC_API_KEY", "")
     monkeypatch.setenv("TWILIO_ACCOUNT_SID", "")
     monkeypatch.setenv("LLM_MODEL", "")
+    monkeypatch.setenv("INTENT_VERIFIER_THRESHOLD", "")
     settings = _settings()
     assert settings.anthropic_api_key is None
     assert settings.twilio_account_sid is None
     assert settings.llm_model == "claude-haiku-4-5"
+    assert settings.intent_verifier_threshold is None
 
 
 def test_settings_are_frozen() -> None:
@@ -91,3 +95,64 @@ def test_rejects_unknown_provider(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_get_settings_is_cached() -> None:
     assert get_settings() is get_settings()
+
+
+def test_intent_verifier_threshold_defaults_to_none() -> None:
+    # None means "use the tau calibrated in the model bundle".
+    assert _settings().intent_verifier_threshold is None
+
+
+@pytest.mark.parametrize("raw", ["0", "0.9", "1"])
+def test_reads_intent_verifier_threshold(monkeypatch: pytest.MonkeyPatch, raw: str) -> None:
+    # 0 turns the verifier off and 1 sends (almost) everything to it: both are valid policies.
+    monkeypatch.setenv("INTENT_VERIFIER_THRESHOLD", raw)
+    assert _settings().intent_verifier_threshold == float(raw)
+
+
+@pytest.mark.parametrize("raw", ["86", "-0.1", "1.01"])
+def test_rejects_out_of_range_intent_verifier_threshold(
+    monkeypatch: pytest.MonkeyPatch, raw: str
+) -> None:
+    # "86" is the realistic mistake: a percentage instead of a probability.
+    monkeypatch.setenv("INTENT_VERIFIER_THRESHOLD", raw)
+    with pytest.raises(ValidationError, match="intent_verifier_threshold"):
+        _settings()
+
+
+def test_intent_verifier_is_disabled_by_default() -> None:
+    # It stays off until the verifier passes its evaluation gate.
+    assert _settings().intent_verifier_enabled is False
+
+
+@pytest.mark.parametrize(("raw", "expected"), [("true", True), ("1", True), ("false", False)])
+def test_reads_intent_verifier_enabled(
+    monkeypatch: pytest.MonkeyPatch, raw: str, expected: bool
+) -> None:
+    monkeypatch.setenv("INTENT_VERIFIER_ENABLED", raw)
+    assert _settings().intent_verifier_enabled is expected
+
+
+def test_rejects_invalid_intent_verifier_enabled(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("INTENT_VERIFIER_ENABLED", "maybe")
+    with pytest.raises(ValidationError, match="intent_verifier_enabled"):
+        _settings()
+
+
+def test_pipeline_warmup_timeout_defaults_to_300_seconds() -> None:
+    # Same value as the old constant in pipeline.py: making it configurable changes no behaviour.
+    assert _settings().pipeline_warmup_timeout_s == 300.0
+
+
+def test_reads_pipeline_warmup_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PIPELINE_WARMUP_TIMEOUT_S", "120")
+    assert _settings().pipeline_warmup_timeout_s == 120.0
+
+
+@pytest.mark.parametrize("raw", ["0", "-1", "nan", "inf"])
+def test_rejects_invalid_pipeline_warmup_timeout(monkeypatch: pytest.MonkeyPatch, raw: str) -> None:
+    # 0 or less would fail every startup; "inf" would silently disable the timeout and is the
+    # case only `allow_inf_nan=False` catches (verified by mutation). Pydantic's `gt=0` already
+    # rejects "nan"; that case guards the behaviour if the validation changes.
+    monkeypatch.setenv("PIPELINE_WARMUP_TIMEOUT_S", raw)
+    with pytest.raises(ValidationError, match="pipeline_warmup_timeout_s"):
+        _settings()

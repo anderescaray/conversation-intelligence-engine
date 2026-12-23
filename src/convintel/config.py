@@ -10,7 +10,7 @@ instance is cached process-wide and shared by every caller.
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 LLMProvider = Literal["anthropic", "ollama", "google", "openai"]
@@ -44,6 +44,17 @@ class Settings(BaseSettings):
     twilio_account_sid: str | None = None
     twilio_auth_token: SecretStr | None = None
     twilio_phone_number: str | None = None
+
+    # Pipeline policy
+    intent_verifier_threshold: float | None = Field(default=None, ge=0, le=1)
+    # Off until the verifier passes its evaluation gate: while off, the classifier's label is
+    # kept even below the threshold.
+    intent_verifier_enabled: bool = False
+
+    # Upper bound for all model warmups together at startup. A hung load must fail the
+    # deploy instead of leaving the service up but never ready. Keep it below the platform's
+    # startup probe (Cloud Run) so the error is ours, with context, not a killed container.
+    pipeline_warmup_timeout_s: float = Field(default=300.0, gt=0, allow_inf_nan=False)
 
 
 @lru_cache

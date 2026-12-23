@@ -20,7 +20,12 @@ from presidio_analyzer.nlp_engine import SpacyNlpEngine
 
 from convintel.errors import OperatorError
 
-from .recognizers import ACCOUNT_NUMBER, AccountNumberRecognizer
+from .recognizers import (
+    ACCOUNT_NUMBER,
+    AccountNumberRecognizer,
+    OfflineEmailRecognizer,
+    load_bundled_psl,
+)
 
 DEFAULT_SPACY_MODEL = "en_core_web_lg"
 """Presidio's recommended English model; `sm` misses noticeably more PERSON entities."""
@@ -56,7 +61,11 @@ def build_analyzer(
     nlp_engine.load()
     registry = RecognizerRegistry(supported_languages=["en"])
     registry.load_predefined_recognizers(nlp_engine=nlp_engine, languages=["en"])
+    # The stock one fetches the Public Suffix List at request time (#47).
+    registry.remove_recognizer("EmailRecognizer")
+    registry.add_recognizer(OfflineEmailRecognizer())
     registry.add_recognizer(AccountNumberRecognizer())
+    load_bundled_psl()
     for recognizer in extra_recognizers:
         registry.add_recognizer(recognizer)
     return AnalyzerEngine(registry=registry, nlp_engine=nlp_engine, supported_languages=["en"])

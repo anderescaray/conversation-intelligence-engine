@@ -2,12 +2,15 @@ global:
   scrape_interval: 15s
   evaluation_interval: 15s
 
+rule_files:
+  - slo.rules.yml
+
 scrape_configs:
   - job_name: prometheus
     static_configs:
       - targets: ["localhost:9090"]
 
-  # FastAPI service (T12) runs on the host: `uv run uvicorn convintel.api.main:app`.
+  # FastAPI service (T12) runs on the host: `uv run uvicorn convintel.api.main:create_production_app --factory`.
   - job_name: convintel-api
     static_configs:
       - targets: ["host.docker.internal:8000"]

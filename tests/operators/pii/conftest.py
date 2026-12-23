@@ -3,23 +3,14 @@ from pathlib import Path
 
 import pytest
 import spacy
-import tldextract
+from opentelemetry import trace
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from pii_synthetic_cases import SYNTHETIC_NAMES
 from presidio_analyzer import AnalyzerEngine, PatternRecognizer
 
 from convintel.operators.pii import PIIRedactor, build_analyzer
-
-
-@pytest.fixture(scope="session", autouse=True)
-def _offline_tldextract() -> Iterator[None]:
-    """Presidio's email validator fetches the public suffix list on first use; use the snapshot.
-
-    Session-scoped, so it patches by hand instead of through the function-scoped monkeypatch.
-    """
-    original = tldextract.extract
-    tldextract.extract = tldextract.TLDExtract(suffix_list_urls=())
-    yield
-    tldextract.extract = original
 
 
 @pytest.fixture(scope="session")
@@ -45,3 +36,13 @@ def analyzer(blank_spacy_model: Path) -> AnalyzerEngine:
 @pytest.fixture
 def redactor(analyzer: AnalyzerEngine) -> PIIRedactor:
     return PIIRedactor(analyzer=analyzer, spacy_model="blank_en")
+
+
+@pytest.fixture
+def spans(monkeypatch: pytest.MonkeyPatch) -> Iterator[InMemorySpanExporter]:
+    exporter = InMemorySpanExporter()
+    provider = TracerProvider()
+    provider.add_span_processor(SimpleSpanProcessor(exporter))
+    monkeypatch.setattr(trace, "get_tracer", provider.get_tracer)
+    yield exporter
+    provider.shutdown()

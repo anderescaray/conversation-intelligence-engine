@@ -20,9 +20,9 @@ from scripts.synth.predict_flips import predict_source
 from scripts.synth.scenarios import plan_report, scenarios
 from scripts.synth.schema import Attempt, Draft, JudgeObservation, Report, RunSpec, TimedRecord
 from scripts.synth.storage import read_jsonl, write_jsonl
-from tests.synth.test_audio import FakeRenderer
 from tests.synth.test_guide import _source
 from tests.synth.test_judge import truthful
+from tests.synth.test_synth_audio import FakeRenderer
 
 ROOT = Path(__file__).resolve().parents[2]
 

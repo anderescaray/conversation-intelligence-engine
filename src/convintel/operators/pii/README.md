@@ -17,7 +17,7 @@ result.output.entities  # offsets into the ORIGINAL turn text
 |---|---|---|
 | `PERSON` | spaCy NER (`en_core_web_lg`) | Score 0.85 |
 | `PHONE_NUMBER` | Presidio (`phonenumbers`) | Score 0.4, unvalidated |
-| `EMAIL_ADDRESS` | Presidio regex + TLD check | |
+| `EMAIL_ADDRESS` | Presidio regex + TLD check (`OfflineEmailRecognizer`) | Public Suffix List from tldextract's bundled snapshot, never downloaded |
 | `CREDIT_CARD` | Presidio regex + Luhn | |
 | `IBAN_CODE` | Presidio regex + mod-97 | |
 | `ACCOUNT_NUMBER` | `AccountNumberRecognizer` | 6-17 digits (optionally hyphen-grouped) **and** a keyword (`account`, `acct`, `a/c`, `member/customer id/number/no`) within 40 characters |
@@ -35,13 +35,34 @@ is kept, e.g. order numbers.
   in `pyproject.toml`, must match the spaCy minor version): install it with
   `uv sync --group ml`. The redactor never downloads anything; if the model is missing it raises
   `OperatorError("pii", "... run `uv sync --group ml`")`.
-- The analyzer (spaCy pipeline) is a lazy, lock-protected per-process singleton
-  (`get_analyzer`). First use takes a few seconds.
+- Email validation never reaches the network (#47). Presidio's stock `EmailRecognizer` calls
+  `tldextract.extract()`, which downloads the Public Suffix List on first use and caches it per
+  user and venv. `build_analyzer` replaces it with `OfflineEmailRecognizer` (same regex,
+  context and score), which checks the domain against the snapshot bundled with the
+  installed tldextract: no URL, no disk cache, and the same answer for a given tldextract
+  version (pinned in `uv.lock`; it is a transitive dependency of presidio-analyzer). The
+  recognizer name in Presidio's `recognition_metadata` is `OfflineEmailRecognizer`. The
+  snapshot is parsed when the analyzer is built, so in `warmup()`. Trade-off: a suffix added
+  to the list after that tldextract release is not recognized, so an address under it is not
+  redacted until tldextract is upgraded.
+- The analyzer (spaCy pipeline) is a lock-protected per-process singleton (`get_analyzer`).
+  Loading it takes a few seconds.
+- `await redactor.warmup()` loads the analyzer and runs one analysis on a fixed non-PII
+  sentence, off the event loop. Call it at startup (`Pipeline.warmup()` does): a missing model
+  fails startup instead of the first request, and `run()` then reuses the analyzer that was
+  checked. Span `operator.pii.warmup` (`operator.version`, `model.id`; on failure `error.type`
+  only, no exception event). Failures become
+  `OperatorError("pii", "warmup failed (<ExceptionType>)")` with no chained cause; a missing
+  model keeps its explicit message.
+  Without `warmup()`, `run()` still loads the analyzer lazily on first use.
 - Analysis runs in a worker thread (`asyncio.to_thread`) under a process-wide lock: spaCy and
   Presidio are not documented as thread-safe and every redactor shares the analyzer. One
   conversation is analyzed at a time per process, so **scale with worker processes**
   (uvicorn/gunicorn workers, more replicas), not threads.
-- Span `operator.pii` with `conversation.id`, `operator.version`, `model.id`, `pii.entity_count`.
+- `run()` does not open a span: it annotates the caller's current span (a no-op when there is
+  none). The pipeline wraps the call with `traced("operator.pii")`, which records latency,
+  errors and `operator.version` once. Attributes: `conversation.id`, `model.id`,
+  `pii.entity_count`. Never text.
   Never put text in span attributes or logs.
 - Errors: any failure becomes `OperatorError("pii", "redaction failed (<ExceptionType>)")`, with
   no chained cause. Third-party messages can quote the input, and OTel span exception events
@@ -67,3 +88,6 @@ is kept, e.g. order numbers.
   synthetic names stands in for NER. 24 labelled synthetic cases + hypothesis properties.
 - Integration (`-m integration`): real `en_core_web_lg`, prints recall per entity type;
   skipped when the `ml` group is not installed.
+- Offline (`test_pii_offline.py`, unit): redacts an email with every IP socket refused and
+  tldextract's default extractor on an empty cache; a fresh process checks that loading the
+  list needs neither network nor disk cache.
