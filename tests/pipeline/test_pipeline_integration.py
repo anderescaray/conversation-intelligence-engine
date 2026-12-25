@@ -28,7 +28,7 @@ from convintel.config import Settings
 from convintel.contracts import Channel, Conversation, ConversationInsights, Speaker, Turn
 from convintel.pipeline.factory import build_pipeline
 from convintel.pipeline.pipeline import Pipeline
-from convintel.telemetry import setup, tracing
+from convintel.telemetry import PayloadFreeExporter, setup, tracing
 
 pytestmark = [pytest.mark.integration, pytest.mark.asyncio(loop_scope="module")]
 
@@ -81,14 +81,14 @@ def _capture_spans() -> InMemorySpanExporter:
 
     The global tracer provider can be set only once per process. If another test module
     already called `setup()`, its provider is the global one, so the exporter is attached to
-    it; otherwise `setup()` installs it.
+    it, wrapped as `setup()` would; otherwise `setup()` installs it.
     """
     exporter = InMemorySpanExporter()
     already_set_up = tracing._provider is not None  # pyright: ignore[reportPrivateUsage]
     # Explicit, so a local `.env` that shows payloads does not change what is tested.
     provider = setup(settings=Settings(telemetry_hide_llm_payloads=True), exporter=exporter)
     if already_set_up:
-        provider.add_span_processor(SimpleSpanProcessor(exporter))
+        provider.add_span_processor(SimpleSpanProcessor(PayloadFreeExporter(exporter)))
     assert trace.get_tracer_provider() is provider
     return exporter
 
