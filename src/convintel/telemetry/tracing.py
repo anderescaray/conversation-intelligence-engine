@@ -16,8 +16,9 @@ LLM call and on every LangGraph node, so two layers remove them:
   source. Every hide flag is set from `Settings`, so `OPENINFERENCE_HIDE_*` variables have no
   effect in either direction (OpenInference reads an unparseable value, "1" included, as false);
 - `PayloadFreeExporter` handles what `TraceConfig` cannot: exception events, status
-  descriptions (LangChain puts the whole traceback there) and any attribute outside a short
-  allowlist.
+  descriptions (LangChain puts the whole traceback there), link attributes and, on OpenInference
+  spans only, any attribute outside a short allowlist. It also masks inputs and outputs again,
+  in case the instrumentation runs without our `TraceConfig`.
 
 With the setting off, spans carry the redacted conversation (never raw PII: redaction runs
 before the graph). Use it for local debugging only. See infra/README.md.
@@ -42,7 +43,7 @@ from opentelemetry.sdk.trace.export import (
     SpanExporter,
     SpanExportResult,
 )
-from opentelemetry.trace import Span, Status, StatusCode
+from opentelemetry.trace import Link, Span, Status, StatusCode
 from opentelemetry.util.types import AttributeValue
 
 from convintel.config import Settings, get_settings
@@ -62,12 +63,11 @@ _SAFE_OPENINFERENCE_ATTRIBUTES = frozenset(
         "llm.provider",
         "llm.system",
         "llm.finish_reason",
-        # Masked by TraceConfig; the marker left behind shows that a payload was hidden.
-        "input.value",
-        "output.value",
     }
 )
 _SAFE_OPENINFERENCE_PREFIXES = ("llm.token_count.", "llm.cost.")
+# Kept only as a marker, which shows that a payload was hidden.
+_MASKED_OPENINFERENCE_ATTRIBUTES = frozenset({"input.value", "output.value"})
 
 _logger = logging.getLogger(__name__)
 _provider: TracerProvider | None = None
@@ -100,11 +100,15 @@ def _trace_config(*, hide_payloads: bool) -> "TraceConfig":
 
 
 class PayloadFreeExporter(SpanExporter):
-    """Exports copies of the spans without the payloads `TraceConfig` does not mask.
+    """Exports copies of the spans without payloads, whether or not `TraceConfig` masked them.
 
-    Errors are reduced to their type on every span, whoever opened it. OpenInference spans also
-    lose every attribute outside the allowlist, so an attribute added by an upgrade stays out of
-    the traces until someone reviews it. Our own spans keep theirs: our code chooses them.
+    Errors are reduced to their type and links to their target on every span, whoever opened it.
+    OpenInference spans also get their input and output masked and lose every attribute outside
+    the allowlist, so an attribute added by an upgrade stays out of the traces until someone
+    reviews it. Our own spans keep theirs: our code chooses them.
+
+    Known limitation: the SDK's `dropped_*` counters (attributes, events and links discarded over
+    its limits) are 0 on the copies, which are rebuilt from plain collections.
     """
 
     def __init__(self, exporter: SpanExporter) -> None:
@@ -124,10 +128,15 @@ def _without_payloads(span: ReadableSpan) -> ReadableSpan:
     attributes: Mapping[str, AttributeValue] = span.attributes or {}
     scope = span.instrumentation_scope
     if scope is not None and scope.name.startswith(_OPENINFERENCE_SCOPE):
+        # Imported here for the same reason as in `setup()`.
+        from openinference.instrumentation import REDACTED_VALUE
+
         attributes = {
-            key: value
+            key: REDACTED_VALUE if key in _MASKED_OPENINFERENCE_ATTRIBUTES else value
             for key, value in attributes.items()
-            if key in _SAFE_OPENINFERENCE_ATTRIBUTES or key.startswith(_SAFE_OPENINFERENCE_PREFIXES)
+            if key in _SAFE_OPENINFERENCE_ATTRIBUTES
+            or key in _MASKED_OPENINFERENCE_ATTRIBUTES
+            or key.startswith(_SAFE_OPENINFERENCE_PREFIXES)
         }
     return ReadableSpan(
         name=span.name,
@@ -143,7 +152,7 @@ def _without_payloads(span: ReadableSpan) -> ReadableSpan:
             )
             for event in span.events
         ],
-        links=span.links,
+        links=[Link(link.context) for link in span.links],
         kind=span.kind,
         status=Status(span.status.status_code),
         start_time=span.start_time,
