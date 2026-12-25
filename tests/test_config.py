@@ -17,6 +17,7 @@ _ENV_VARS = (
     "OLLAMA_BASE_URL",
     "INTENT_VERIFIER_THRESHOLD",
     "INTENT_VERIFIER_ENABLED",
+    "TELEMETRY_HIDE_LLM_PAYLOADS",
 )
 
 
@@ -156,3 +157,19 @@ def test_rejects_invalid_pipeline_warmup_timeout(monkeypatch: pytest.MonkeyPatch
     monkeypatch.setenv("PIPELINE_WARMUP_TIMEOUT_S", raw)
     with pytest.raises(ValidationError, match="pipeline_warmup_timeout_s"):
         _settings()
+
+
+def test_llm_payloads_are_hidden_unless_explicitly_shown(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert _settings().telemetry_hide_llm_payloads is True
+    # Empty means unset, and "1" means true: OpenInference's own variables read "1" as false.
+    for raw, expected in (("", True), ("1", True), ("true", True), ("false", False)):
+        monkeypatch.setenv("TELEMETRY_HIDE_LLM_PAYLOADS", raw)
+        assert _settings().telemetry_hide_llm_payloads is expected
+    monkeypatch.setenv("TELEMETRY_HIDE_LLM_PAYLOADS", "maybe")
+    with pytest.raises(ValidationError):
+        _settings()
+
+
+def test_env_example_hides_llm_payloads() -> None:
+    lines = _ENV_EXAMPLE.read_text(encoding="utf-8").splitlines()
+    assert "TELEMETRY_HIDE_LLM_PAYLOADS=true" in lines

@@ -36,6 +36,9 @@ class Settings(BaseSettings):
     # Observability and registries
     phoenix_collector_endpoint: str = "http://localhost:6006"
     mlflow_tracking_uri: str = "http://localhost:5000"
+    # On by default everywhere, local development included: showing conversation text, prompts
+    # and model answers in traces is an explicit choice, never the result of a missing variable.
+    telemetry_hide_llm_payloads: bool = True
 
     # Storage
     database_url: str = "postgresql://localhost:5432/convintel"

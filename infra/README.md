@@ -52,28 +52,39 @@ Then:
 
 Ctrl+C stops the demo; the stack keeps running.
 
-## Hiding LLM inputs/outputs in traces
+## LLM payloads in traces
 
-OpenInference captures LLM request/response payloads on spans by default — that
-is what makes local debugging in Phoenix useful. It is safe here by design:
-text only reaches an LLM call **after** the PII redaction boundary (Presidio
-runs before the pipeline), so spans never carry raw PII.
+By default traces carry **no** conversation text, prompts, summaries, verifier reasoning or
+error messages. `TELEMETRY_HIDE_LLM_PAYLOADS` (`Settings.telemetry_hide_llm_payloads`, default
+`true`, local development included) controls it:
 
-If you ever need to hide payloads anyway (e.g. demoing Phoenix externally), set
-these env vars on the app process before `convintel.telemetry.setup()` runs:
+| | `true` (default) | `false` |
+|---|---|---|
+| Span tree, names, timings, status code | yes | yes |
+| Model id, provider, token counts, cost, finish reason, prompt version, conversation id | yes | yes |
+| `input.value` / `output.value` of LLM calls and LangGraph nodes | `__REDACTED__` | redacted conversation, prompt, answer |
+| Messages, tool schemas, invocation parameters, LangChain metadata | dropped | yes |
+| Errors on LangChain/LangGraph spans | exception type only | type, message and traceback |
+| Errors on our own spans | exception type at most | exception type at most |
+
+To read prompts and answers in your local Phoenix, set it to `false` and restart the app:
 
 ```bash
-OPENINFERENCE_HIDE_INPUTS=true          # drop input.value / input.mime_type
-OPENINFERENCE_HIDE_OUTPUTS=true         # drop output.value / output.mime_type
-OPENINFERENCE_HIDE_INPUT_MESSAGES=true  # drop llm.input_messages
-OPENINFERENCE_HIDE_OUTPUT_MESSAGES=true # drop llm.output_messages
-OPENINFERENCE_HIDE_INPUT_TEXT=true      # keep structure, drop message text
-OPENINFERENCE_HIDE_OUTPUT_TEXT=true
+TELEMETRY_HIDE_LLM_PAYLOADS=false
 ```
 
-The full list lives in `openinference.instrumentation.config`. They are plain
-environment variables, not `Settings` fields — wiring them into
-`convintel.config` is a human-owned follow-up (config is frozen for lanes).
+Spans then carry the conversation **after** PII redaction (it runs before the graph), so never
+raw PII that the redactor detected, but still customer text: do not use it with a shared or
+deployed Phoenix. The setting affects new spans only; what Phoenix already stored stays there.
+
+OpenInference's own `OPENINFERENCE_HIDE_*` variables have **no effect** on this app, in either
+direction: `convintel.telemetry.setup()` passes an explicit `TraceConfig`. They would also not be
+enough: they cover neither exception events nor status descriptions, and they read any value
+other than `true`/`false` (`1` included) as "do not hide". What `TraceConfig` cannot mask is
+removed by `PayloadFreeExporter` just before export, with an allowlist for OpenInference
+attributes; it also masks `input.value` and `output.value` itself. A span processor added to the
+provider with another exporter bypasses that second step: wrap its exporter in
+`convintel.telemetry.PayloadFreeExporter` too.
 
 ## Data persistence
 
