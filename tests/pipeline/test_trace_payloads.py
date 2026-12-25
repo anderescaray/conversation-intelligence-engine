@@ -11,13 +11,14 @@ scenario that stops producing a payload fails the "shown" half instead of passin
 import json
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import nullcontext
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from typing import Any
 
 import anthropic
 import httpx2
 import pytest
 from langchain_anthropic import ChatAnthropic
+from openinference.instrumentation import TraceConfig
 from openinference.instrumentation.langchain import LangChainInstrumentor
 from opentelemetry import trace
 from opentelemetry.exporter.otlp.proto.common.trace_encoder import encode_spans
@@ -232,6 +233,15 @@ def _named(spans: Sequence[ReadableSpan], name: str) -> list[ReadableSpan]:
     return [span for span in spans if span.name == name]
 
 
+def _ancestors(span: ReadableSpan, by_id: dict[int, ReadableSpan]) -> list[str]:
+    """Names from the parent up to the root; fails if a parent was not exported."""
+    names: list[str] = []
+    while span.parent is not None:
+        span = by_id[span.parent.span_id]
+        names.append(span.name)
+    return names
+
+
 async def test_payloads_are_hidden_by_default(traces: Traces) -> None:
     spans, insights = await traces.record()
 
@@ -267,9 +277,17 @@ async def test_accounting_survives_hiding(traces: Traces) -> None:
         cost = span.attributes["llm.cost_usd"]
         assert isinstance(cost, float) and cost > 0
     assert all(s.start_time and s.end_time and s.end_time >= s.start_time for s in spans)
-    # One trace, still a tree, and the copies are valid for the real OTLP encoder.
-    ids = {s.context.span_id for s in spans if s.context}
-    assert all(s.parent is None or s.parent.span_id in ids for s in spans)
+    # One trace and one tree under `pipeline.analyze` (each warmup is a trace of its own), with
+    # every LLM call still below the node that made it.
+    analysis = [s for s in spans if not s.name.endswith(".warmup")]
+    assert len({s.context.trace_id for s in analysis if s.context}) == 1
+    by_id = {s.context.span_id: s for s in analysis if s.context}
+    assert [s.name for s in analysis if s.parent is None] == ["pipeline.analyze"]
+    assert {_ancestors(s, by_id)[-1] for s in analysis if s.parent} == {"pipeline.analyze"}
+    calls = [_ancestors(call, by_id) for call in _named(spans, "ChatAnthropic")]
+    assert sorted(names[-3] for names in calls) == ["run_summary", "verify_intent", "verify_intent"]
+    assert {tuple(names[-2:]) for names in calls} == {("LangGraph", "pipeline.analyze")}
+    # The copies are valid for the real OTLP encoder.
     (resource_spans,) = encode_spans(spans).resource_spans
     assert sum(len(scope.spans) for scope in resource_spans.scope_spans) == len(spans)
 
@@ -319,6 +337,20 @@ async def test_the_same_errors_show_their_message_when_the_setting_is_off(
         e["exception.type"] == error_type and leaked in str(e["exception.message"]) for e in events
     )
     assert any(leaked in (s.status.description or "") for s in spans)
+
+
+@pytest.mark.parametrize("hide", [True, False])
+def test_trace_config_sets_every_hide_flag(monkeypatch: pytest.MonkeyPatch, hide: bool) -> None:
+    # Read from the installed class, so a flag added by an upgrade is covered. The environment
+    # asks for the opposite: a flag that `_trace_config` leaves out takes that value.
+    flags = [field for field in fields(TraceConfig) if field.name.startswith("hide_")]
+    assert flags
+    for flag in flags:
+        monkeypatch.setenv(flag.metadata["env_var"], str(not hide).lower())
+
+    config = tracing._trace_config(hide_payloads=hide)  # pyright: ignore[reportPrivateUsage]
+
+    assert {f.name: getattr(config, f.name) for f in flags} == {f.name: hide for f in flags}
 
 
 @pytest.mark.parametrize("hide", [True, False])
