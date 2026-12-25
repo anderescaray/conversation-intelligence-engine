@@ -11,13 +11,13 @@
 | **Observability** | OpenTelemetry, Prometheus, Grafana | Metrics, traces, SLOs, dashboards, alerting |
 | **Cloud and delivery** | GCP Cloud Run / AWS, Terraform, GitHub Actions | IaC, CI/CD, canary releases, rollback |
 | **Engineering hygiene** | uv, ruff, pyright, pytest, pre-commit, ADRs | Professional repo standards, documented decisions |
-| **AI-assisted development** | Claude Code, Devin, Pi, Cursor, git worktrees, AGENTS.md | Parallel agent workflows, task decomposition, reviewing AI code |
+| **AI-assisted development** | Claude Code, Codex, Gemini, git worktrees, AGENTS.md | Parallel agent workflows, task decomposition, independent review of AI code |
 
 ## About LangChain
 
 You will use LangChain, but the modern way: **LangGraph is the core** and LangChain supplies the building
 blocks (chat models, `with_structured_output`, tools, message types). You will skip the old
-`LLMChain` / legacy agents, which are largely obsolete. Knowing where to stop using a framework is itself a senior signal.
+`LLMChain` / legacy agents, which are largely obsolete.
 
 ## Suggested learning order
 

@@ -1,11 +1,8 @@
 # Build plan
 
-Human = architect + reviewer. Agents = implementers, one task each:
-
-- **Claude Code** (Pro plan) and **Pi** (Anthropic API key, inside the devcontainer) run locally,
-  each in its own git worktree.
-- **Devin** runs in its own cloud environment and opens PRs directly against the repo.
-- **Cursor** is the interactive editor for review and small human-driven fixes; it owns no lane.
+Human = architect + reviewer. Agents = implementers, one task each. **Claude Code**, **Codex** and
+**Gemini** run locally, each task in its own git worktree. Devin and Cursor took part in earlier
+rounds and are no longer active. The working method is in [WORKFLOW.md](WORKFLOW.md).
 
 Each task has a brief in `docs/tasks/` that doubles as the agent's prompt, and a GitHub issue
 labelled `agent-task` plus its wave.
@@ -28,7 +25,7 @@ flowchart LR
     T13 --> T14[T14 Canary releases]
     T11 & T14 & T15 & T16 --> T17[T17 README, demo video, write-up]
     classDef done fill:#d4edda,stroke:#28a745
-    class T00 done
+    class T00,T01,T02,T03,T04,T05,T10,T15 done
 ```
 
 ## Phase 0 — Foundations (sequential, days 1–2) ✅
@@ -43,51 +40,44 @@ Exit criteria: CI green on an empty test suite, contracts merged, all Phase 1 is
 
 ## Phase 1 — Parallel lanes (days 3–7)
 
-| ID | Lane | Task | Agent | Wave | Depends on |
+| ID | Lane | Task | Built by | Status | Depends on |
 |---|---|---|---|---|---|
-| T05 | E | docker-compose: Phoenix, Prometheus, Grafana, MLflow, Postgres + `convintel.telemetry` | Devin | 1 | T00 |
-| T04 | D | LLM client wrapper + summary/extraction operator + prompt versioning | Claude Code | 1 | T00 |
-| T02 | B | PII redaction (Presidio) + sentiment operator | Claude Code | 1 | T00 |
-| T06 | F | Synthetic conversation generator + TTS audio + labelled golden set | Devin | 2 | T00, **T04** |
-| T03 | C | Intent classifier: fine-tune, calibrate, MLflow registry | **Bake-off: Pi vs Claude Code** | 2 | T00 (+T06 for synthetic data, optional) |
-| T01 | A | Ingest (Twilio webhook, files) + faster-whisper transcription | Claude Code | 2 | T00 |
+| T05 | E | docker-compose: Phoenix, Prometheus, Grafana, MLflow, Postgres + `convintel.telemetry` | Devin | ✅ Merged (#13, re-applied in #15) | T00 |
+| T04 | D | LLM client wrapper + summary/extraction operator + prompt versioning | Claude Code | ✅ Merged (#10); extraction operator not built | T00 |
+| T02 | B | PII redaction (Presidio) + sentiment operator | Claude Code | ✅ Merged (#11) | T00 |
+| T06 | F | Synthetic conversation generator + TTS audio + labelled golden set | Devin, then Claude, then Codex | Open, draft #62: 139 of 150 candidates, no human label approval | T00, **T04** |
+| T03 | C | Intent classifier: fine-tune, calibrate, MLflow registry | Claude Code | ✅ Merged (#19) | T00 (+T06 for synthetic data, optional) |
+| T01 | A | Ingest (Twilio webhook, files) + faster-whisper transcription | Devin | ✅ Merged (#16) | T00 |
 
-### Waves
+The lanes were planned in two waves: T05, T04 and T02, then T06, T03 and T01 once T04 was merged,
+because T06 must call LLMs through `convintel.llm.client`. Three concurrent lanes per wave keeps
+review manageable. **Throughput is limited by your review, not by the agents.**
 
-- **Wave 1:** T05 (Devin), T04 (Claude Code), T02 (Claude Code).
-- **Wave 2:** T06 (Devin), T03 (bake-off Pi vs Claude Code), T01 (Claude Code).
-  Starts once T04 is merged: T06 must call LLMs through `convintel.llm.client`.
-
-Three concurrent lanes per wave keeps review manageable. Two of them run on Claude Code under a
-Pro plan, so watch usage limits and stagger the launches if needed.
-**Throughput is limited by your review, not by the agents.**
-
-**Merge order:** T05 → T04 → T02 → T06 → T03 → T01 (infra and shared utilities first).
 Rebase each remaining worktree after every merge.
 
 ## Phase 2 — Integration (sequential, days 8–10)
 
-| ID | Task | Who |
-|---|---|---|
-| T10 | LangGraph pipeline: fan-out operators, confidence routing to LLM verifier, aggregate, error handling | **You drive**, agent assists |
-| T12 | FastAPI service: `/v1/conversations`, `/v1/twilio/webhook`, `/metrics`, `/healthz`; end-to-end test | Agent |
+| ID | Task | Built by | Status |
+|---|---|---|---|
+| T10 | LangGraph pipeline: fan-out operators, confidence routing to LLM verifier, aggregate, error handling | You + Claude Code | ✅ Merged (#36-#40, verifier in #53). The verifier failed its gate and is off (#57) |
+| T12 | FastAPI service: `/v1/conversations`, Twilio webhooks, `/metrics`, `/healthz`; end-to-end test | Claude Code | Part 1 merged (#27-#30, #44). Storing results is not built |
 
 **MVP = T10 + T12 running locally with traces in Phoenix and metrics in Grafana.**
 
 ## Phase 3 — Production grade (parallel, week 3)
 
-| ID | Task | Depends on |
-|---|---|---|
-| T11 | Eval gate: golden set runner, metrics (F1, faithfulness), GitHub Action that fails on regression | T06 |
-| T13 | Terraform + deploy to Cloud Run (or ECS), secrets manager, CD workflow | T12 |
-| T14 | Canary releases: traffic split by `pipeline_version`, promotion/rollback runbook | T13 |
-| T15 | Locust load tests, SLO dashboards + alert rules in Grafana | T12 |
-| T16 | Insights Q&A agent (LangGraph ReAct, SQL + transcript search tools) | T12 |
-| T17 | README with results table, architecture, demo video, "How I built this" | all |
+| ID | Task | Status | Depends on |
+|---|---|---|---|
+| T11 | Eval gate: golden set runner, metrics (F1, faithfulness), GitHub Action that fails on regression | No PR yet | T06 |
+| T13 | Terraform + deploy to Cloud Run (or ECS), secrets manager, CD workflow | Open, draft #70: design, Dockerfiles, Terraform draft. Nothing deployed | T12 |
+| T14 | Canary releases: traffic split by `pipeline_version`, promotion/rollback runbook | No PR yet | T13 |
+| T15 | Locust load tests, SLO dashboards + alert rules in Grafana | ✅ Merged (#66-#68), with stubbed models. Real-model capacity not measured | T12 |
+| T16 | Insights Q&A agent (LangGraph ReAct, SQL + transcript search tools) | No PR yet | T12 |
+| T17 | README with results table, architecture, demo video, "How I built this" | In progress: README (#51) and demo recording (#52) are merged | all |
 
 ## Weekly rhythm
 
-- **Morning:** write/refine task briefs, launch agents (local worktrees and Devin sessions).
+- **Morning:** write/refine task briefs, launch agents in their worktrees.
 - **During the day:** review PRs as they land (use `.github/pull_request_template.md`).
 - **Evening:** merge, rebase remaining worktrees, update `docs/LOG.md` with what worked and what didn't
   (this becomes the "How I built this" section).
