@@ -64,7 +64,8 @@ error messages. `TELEMETRY_HIDE_LLM_PAYLOADS` (`Settings.telemetry_hide_llm_payl
 | Model id, provider, token counts, cost, finish reason, prompt version, conversation id | yes | yes |
 | `input.value` / `output.value` of LLM calls and LangGraph nodes | `__REDACTED__` | redacted conversation, prompt, answer |
 | Messages, tool schemas, invocation parameters, LangChain metadata | dropped | yes |
-| Errors | exception type only | type, message and traceback |
+| Errors on LangChain/LangGraph spans | exception type only | type, message and traceback |
+| Errors on our own spans | exception type at most | exception type at most |
 
 To read prompts and answers in your local Phoenix, set it to `false` and restart the app:
 
@@ -81,8 +82,9 @@ direction: `convintel.telemetry.setup()` passes an explicit `TraceConfig`. They 
 enough: they cover neither exception events nor status descriptions, and they read any value
 other than `true`/`false` (`1` included) as "do not hide". What `TraceConfig` cannot mask is
 removed by `PayloadFreeExporter` just before export, with an allowlist for OpenInference
-attributes. A span processor added to the provider with another exporter bypasses that second
-step: wrap its exporter in `PayloadFreeExporter` too.
+attributes; it also masks `input.value` and `output.value` itself. A span processor added to the
+provider with another exporter bypasses that second step: wrap its exporter in
+`convintel.telemetry.PayloadFreeExporter` too.
 
 ## Data persistence
 

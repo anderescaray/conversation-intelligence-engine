@@ -10,7 +10,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 from opentelemetry.trace import Link, SpanContext
 from opentelemetry.util.types import AttributeValue
 
-from convintel.telemetry.tracing import PayloadFreeExporter
+from convintel.telemetry import PayloadFreeExporter
 
 SECRET = "SENTINEL"
 OPENINFERENCE = "openinference.instrumentation.langchain"
