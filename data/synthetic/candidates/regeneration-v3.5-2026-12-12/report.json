@@ -1,0 +1,496 @@
+{
+  "model_id": "anthropic:claude-haiku-4-5",
+  "judge_model_id": "anthropic:claude-sonnet-5-5",
+  "target": 150,
+  "candidates": 45,
+  "human_approved": 0,
+  "attempts": 134,
+  "rejects": 89,
+  "reject_rate": 0.664179104477612,
+  "elapsed_s": 774.1281173690058,
+  "mean_attempt_s": 5.777075502753775,
+  "mean_accepted_attempt_s": 6.459461191955699,
+  "input_tokens": 1099614,
+  "output_tokens": 84094,
+  "cost_usd": 2.308118,
+  "by_channel": {
+    "chat": 29,
+    "voice": 16
+  },
+  "by_intent": {
+    "exchange_via_app": 1,
+    "card_payment_fee_charged": 1,
+    "disposable_card_limits": 1,
+    "top_up_by_bank_transfer_charge": 1,
+    "Refund_not_showing_up": 1,
+    "contactless_not_working": 1,
+    "card_swallowed": 2,
+    "cash_withdrawal_charge": 1,
+    "cash_withdrawal_not_recognised": 1,
+    "terminate_account": 1,
+    "compromised_card": 2,
+    "top_up_limits": 1,
+    "top_up_by_card_charge": 1,
+    "balance_not_updated_after_bank_transfer": 1,
+    "card_payment_not_recognised": 1,
+    "verify_source_of_funds": 2,
+    "balance_not_updated_after_cheque_or_cash_deposit": 1,
+    "card_about_to_expire": 1,
+    "change_pin": 1,
+    "transfer_timing": 1,
+    "get_disposable_virtual_card": 1,
+    "activate_my_card": 1,
+    "topping_up_by_card": 1,
+    "verify_top_up": 1,
+    "declined_cash_withdrawal": 2,
+    "lost_or_stolen_card": 1,
+    "virtual_card_not_working": 1,
+    "exchange_rate": 1,
+    "extra_charge_on_statement": 1,
+    "declined_transfer": 2,
+    "unable_to_verify_identity": 1,
+    "automatic_top_up": 1,
+    "card_arrival": 2,
+    "pending_cash_withdrawal": 1,
+    "pin_blocked": 1,
+    "wrong_amount_of_cash_received": 1,
+    "verify_my_identity": 1,
+    "declined_card_payment": 1,
+    "direct_debit_payment_not_recognised": 1
+  },
+  "by_sentiment": {
+    "neutral->positive": 11,
+    "negative->negative": 19,
+    "negative->positive": 5,
+    "neutral->negative": 3,
+    "negative->neutral": 7
+  },
+  "by_resolved": {
+    "true": 17,
+    "false": 28
+  },
+  "by_escalation": {
+    "false": 36,
+    "true": 9
+  },
+  "by_pii": {
+    "ACCOUNT_NUMBER": 11,
+    "IBAN_CODE": 9,
+    "PHONE_NUMBER": 15,
+    "PERSON": 14,
+    "CREDIT_CARD": 22,
+    "EMAIL_ADDRESS": 16
+  },
+  "rejection_reasons": {
+    "label_mismatch": 50,
+    "escalation_evidence": 22,
+    "unowned_pii": 17
+  },
+  "rejection_categories": {
+    "judge": 50,
+    "validator": 39
+  },
+  "rejection_rates": {
+    "judge": 0.373134328358209,
+    "validator": 0.291044776119403
+  },
+  "judge_failed_labels": {
+    "intent": 11,
+    "resolved": 21,
+    "start_sentiment": 9,
+    "end_sentiment": 19,
+    "escalation_requested": 1
+  },
+  "sample_elapsed_s": {
+    "synth-v4-42-000": 5.822722798999166,
+    "synth-v4-42-001": 16.337886929000888,
+    "synth-v4-42-009": 15.88636511200275,
+    "synth-v4-42-010": 7.668541291999645,
+    "synth-v4-42-012": 60.30613283599996,
+    "synth-v4-42-013": 31.91943918599827,
+    "synth-v4-42-015": 5.574039018998519,
+    "synth-v4-42-016": 5.489823178000734,
+    "synth-v4-42-020": 7.9078770840005745,
+    "synth-v4-42-021": 18.687784207999357,
+    "synth-v4-42-023": 44.65413049500421,
+    "synth-v4-42-028": 7.184047361999546,
+    "synth-v4-42-031": 5.915710088000196,
+    "synth-v4-42-033": 7.121997862999706,
+    "synth-v4-42-034": 52.4974771319994,
+    "synth-v4-42-035": 14.107393372001752,
+    "synth-v4-42-038": 6.444391331000588,
+    "synth-v4-42-039": 11.834944170999734,
+    "synth-v4-42-044": 5.526027715999589,
+    "synth-v4-42-048": 6.9391160659997695,
+    "synth-v4-42-051": 20.97874194200267,
+    "synth-v4-42-053": 5.510728878998634,
+    "synth-v4-42-057": 6.199321613999928,
+    "synth-v4-42-059": 39.95841404499515,
+    "synth-v4-42-060": 6.788124538001284,
+    "synth-v4-42-061": 22.783117790002507,
+    "synth-v4-42-064": 20.27033351499813,
+    "synth-v4-42-067": 6.261012794000635,
+    "synth-v4-42-073": 10.254211229001157,
+    "synth-v4-42-074": 5.593617865999477,
+    "synth-v4-42-076": 5.746007686000667,
+    "synth-v4-42-077": 18.29362319000029,
+    "synth-v4-42-078": 6.94731828499971,
+    "synth-v4-42-081": 16.140651749996323,
+    "synth-v4-42-082": 6.804322223999407,
+    "synth-v4-42-083": 12.79570365699874,
+    "synth-v4-42-089": 5.788406829999076,
+    "synth-v4-42-091": 16.5299969639982,
+    "synth-v4-42-092": 7.162519519999478,
+    "synth-v4-42-094": 5.793685157001164,
+    "synth-v4-42-096": 6.241986573000759,
+    "synth-v4-42-098": 21.09408991499913,
+    "synth-v4-42-099": 5.862034363999555,
+    "synth-v4-42-102": 5.8461974680012645,
+    "synth-v4-42-114": 18.681774688002406,
+    "synth-v4-42-121": 6.349835733999498,
+    "synth-v4-42-122": 5.973331506998875,
+    "synth-v4-42-124": 34.63704526100082,
+    "synth-v4-42-128": 6.9698381630005315,
+    "synth-v4-42-135": 44.524797550002404,
+    "synth-v4-42-137": 6.17147149199991,
+    "synth-v4-42-140": 6.07611903399993,
+    "synth-v4-42-141": 6.663722766001229,
+    "synth-v4-42-144": 8.291638141001386,
+    "synth-v4-42-149": 6.318527999001162
+  },
+  "timed_out_ids": [],
+  "missing_indices": [
+    1,
+    9,
+    12,
+    13,
+    21,
+    59,
+    81,
+    98,
+    114,
+    135
+  ],
+  "repairs": 8,
+  "repairs_fixed": 8,
+  "phase_totals": {
+    "generation": {
+      "seconds": 559.7791137490003,
+      "input_tokens": 441405,
+      "output_tokens": 58129,
+      "cost_usd": 0.73205
+    },
+    "judge": {
+      "seconds": 205.92249327500576,
+      "input_tokens": 658209,
+      "output_tokens": 25965,
+      "cost_usd": 1.576068
+    }
+  },
+  "phase_mean_per_scenario": {
+    "generation": {
+      "seconds": 10.177802068163642,
+      "input_tokens": 8026,
+      "output_tokens": 1057,
+      "cost_usd": 0.013309999999999999
+    },
+    "judge": {
+      "seconds": 3.744045332272832,
+      "input_tokens": 11967,
+      "output_tokens": 472,
+      "cost_usd": 0.02865578181818182
+    }
+  },
+  "phase_per_admitted": {
+    "generation": {
+      "seconds": 12.439535861088896,
+      "input_tokens": 9809,
+      "output_tokens": 1292,
+      "cost_usd": 0.016267777777777777
+    },
+    "judge": {
+      "seconds": 4.576055406111239,
+      "input_tokens": 14627,
+      "output_tokens": 577,
+      "cost_usd": 0.035023733333333334
+    }
+  },
+  "rerolled_ids": [
+    "synth-v4-42-012",
+    "synth-v4-42-013",
+    "synth-v4-42-023",
+    "synth-v4-42-034",
+    "synth-v4-42-059",
+    "synth-v4-42-061",
+    "synth-v4-42-077",
+    "synth-v4-42-124",
+    "synth-v4-42-135"
+  ],
+  "unfilled_indices": [
+    1,
+    9,
+    12,
+    13,
+    21,
+    59,
+    81,
+    98,
+    114,
+    135
+  ],
+  "rejections_by_stratum": {
+    "channel": {
+      "chat": {
+        "attempts": 94,
+        "rejected": 65,
+        "reject_rate": 0.6914893617021277,
+        "scenarios": 37,
+        "exhausted": 8
+      },
+      "voice": {
+        "attempts": 40,
+        "rejected": 24,
+        "reject_rate": 0.6,
+        "scenarios": 18,
+        "exhausted": 2
+      }
+    },
+    "intent_kind": {
+      "info": {
+        "attempts": 11,
+        "rejected": 3,
+        "reject_rate": 0.2727272727272727,
+        "scenarios": 8,
+        "exhausted": 0
+      },
+      "problem": {
+        "attempts": 74,
+        "rejected": 47,
+        "reject_rate": 0.6351351351351351,
+        "scenarios": 33,
+        "exhausted": 6
+      },
+      "request": {
+        "attempts": 49,
+        "rejected": 39,
+        "reject_rate": 0.7959183673469388,
+        "scenarios": 14,
+        "exhausted": 4
+      }
+    },
+    "pii_family": {
+      "account": {
+        "attempts": 17,
+        "rejected": 10,
+        "reject_rate": 0.5882352941176471,
+        "scenarios": 8,
+        "exhausted": 1
+      },
+      "bank": {
+        "attempts": 23,
+        "rejected": 18,
+        "reject_rate": 0.782608695652174,
+        "scenarios": 7,
+        "exhausted": 2
+      },
+      "card": {
+        "attempts": 74,
+        "rejected": 47,
+        "reject_rate": 0.6351351351351351,
+        "scenarios": 32,
+        "exhausted": 5
+      },
+      "general": {
+        "attempts": 17,
+        "rejected": 11,
+        "reject_rate": 0.6470588235294118,
+        "scenarios": 7,
+        "exhausted": 1
+      },
+      "topup": {
+        "attempts": 3,
+        "rejected": 3,
+        "reject_rate": 1.0,
+        "scenarios": 1,
+        "exhausted": 1
+      }
+    },
+    "resolved": {
+      "false": {
+        "attempts": 79,
+        "rejected": 51,
+        "reject_rate": 0.6455696202531646,
+        "scenarios": 33,
+        "exhausted": 5
+      },
+      "true": {
+        "attempts": 55,
+        "rejected": 38,
+        "reject_rate": 0.6909090909090909,
+        "scenarios": 22,
+        "exhausted": 5
+      }
+    },
+    "escalation_requested": {
+      "false": {
+        "attempts": 88,
+        "rejected": 52,
+        "reject_rate": 0.5909090909090909,
+        "scenarios": 44,
+        "exhausted": 8
+      },
+      "true": {
+        "attempts": 46,
+        "rejected": 37,
+        "reject_rate": 0.8043478260869565,
+        "scenarios": 11,
+        "exhausted": 2
+      }
+    },
+    "sentiment": {
+      "negative->negative": {
+        "attempts": 45,
+        "rejected": 26,
+        "reject_rate": 0.5777777777777777,
+        "scenarios": 21,
+        "exhausted": 2
+      },
+      "negative->neutral": {
+        "attempts": 14,
+        "rejected": 7,
+        "reject_rate": 0.5,
+        "scenarios": 8,
+        "exhausted": 1
+      },
+      "negative->positive": {
+        "attempts": 29,
+        "rejected": 24,
+        "reject_rate": 0.8275862068965517,
+        "scenarios": 9,
+        "exhausted": 4
+      },
+      "neutral->negative": {
+        "attempts": 4,
+        "rejected": 1,
+        "reject_rate": 0.25,
+        "scenarios": 3,
+        "exhausted": 0
+      },
+      "neutral->neutral": {
+        "attempts": 12,
+        "rejected": 12,
+        "reject_rate": 1.0,
+        "scenarios": 2,
+        "exhausted": 2
+      },
+      "neutral->positive": {
+        "attempts": 30,
+        "rejected": 19,
+        "reject_rate": 0.6333333333333333,
+        "scenarios": 12,
+        "exhausted": 1
+      }
+    },
+    "pii": {
+      "with": {
+        "attempts": 117,
+        "rejected": 79,
+        "reject_rate": 0.6752136752136753,
+        "scenarios": 47,
+        "exhausted": 9
+      },
+      "without": {
+        "attempts": 17,
+        "rejected": 10,
+        "reject_rate": 0.5882352941176471,
+        "scenarios": 8,
+        "exhausted": 1
+      }
+    },
+    "customer_turns": {
+      "3": {
+        "attempts": 58,
+        "rejected": 39,
+        "reject_rate": 0.6724137931034483,
+        "scenarios": 23,
+        "exhausted": 4
+      },
+      "4": {
+        "attempts": 76,
+        "rejected": 50,
+        "reject_rate": 0.6578947368421053,
+        "scenarios": 32,
+        "exhausted": 6
+      }
+    },
+    "reroll": {
+      "0": {
+        "attempts": 94,
+        "rejected": 54,
+        "reject_rate": 0.574468085106383,
+        "scenarios": 46,
+        "exhausted": 6
+      },
+      "1": {
+        "attempts": 23,
+        "rejected": 21,
+        "reject_rate": 0.9130434782608695,
+        "scenarios": 2,
+        "exhausted": 0
+      },
+      "2": {
+        "attempts": 17,
+        "rejected": 14,
+        "reject_rate": 0.8235294117647058,
+        "scenarios": 7,
+        "exhausted": 4
+      }
+    }
+  },
+  "admitted_free_attributes": {
+    "persona": {
+      "busy customer": 16,
+      "new to mobile banking": 14,
+      "experienced user": 15
+    },
+    "verbosity": {
+      "brief": 25,
+      "moderate": 20
+    },
+    "noise": {
+      "light": 25,
+      "none": 20
+    },
+    "customer_turns": {
+      "3": 19,
+      "4": 26
+    },
+    "reroll": {
+      "0": 40,
+      "2": 3,
+      "1": 2
+    }
+  },
+  "systematic_failures": {
+    "synth-v4-42-001": [
+      "intent"
+    ],
+    "synth-v4-42-009": [
+      "resolved"
+    ],
+    "synth-v4-42-021": [
+      "intent"
+    ],
+    "synth-v4-42-081": [
+      "resolved"
+    ],
+    "synth-v4-42-098": [
+      "start_sentiment"
+    ],
+    "synth-v4-42-114": [
+      "intent",
+      "start_sentiment"
+    ]
+  },
+  "stopped_reason": null
+}

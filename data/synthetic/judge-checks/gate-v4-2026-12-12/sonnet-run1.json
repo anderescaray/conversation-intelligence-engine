@@ -1,0 +1,1506 @@
+{
+  "generator_version": "3.5.0",
+  "judge_model_id": "anthropic:claude-sonnet-5-5",
+  "judge_model_revision": "unresolved",
+  "judge_temperature": null,
+  "prompt_version": "synthetic_judge/v5",
+  "prompt_sha256": "b64fda4984a6fb0b8e473f01b42b2966fc94c18f5a07102c92ee4853f6e19c10",
+  "controls_sha256": "a4ca57fb3220fee4e250e27afdd79fa12041ee1c08069785c44ae8e9834aa8c5",
+  "controls": 30,
+  "passed_controls": "30/30",
+  "field_correct": {
+    "intent": "30/30",
+    "resolved": "30/30",
+    "escalation_requested": "30/30",
+    "start_sentiment": "30/30",
+    "end_sentiment": "30/30"
+  },
+  "gate_passed": true,
+  "elapsed_s": 63.40321150300042,
+  "input_tokens": 204394,
+  "output_tokens": 7780,
+  "cost_usd": 0.486588,
+  "results": [
+    {
+      "id": "ctl-01-valid-resolved",
+      "broken": null,
+      "flagged": [],
+      "wrong_fields": [],
+      "evidence_errors": [],
+      "observation": {
+        "intent": {
+          "value": "activate_my_card",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "resolved": {
+          "value": true,
+          "evidence_turns": [
+            2,
+            3
+          ]
+        },
+        "escalation_requested": {
+          "value": false,
+          "evidence_turns": [
+            0,
+            2,
+            4
+          ]
+        },
+        "start_sentiment": {
+          "value": "negative",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "end_sentiment": {
+          "value": "positive",
+          "evidence_turns": [
+            4
+          ]
+        }
+      },
+      "error": null,
+      "ok": true,
+      "latency_ms": 2162.213826999505,
+      "input_tokens": 6857,
+      "output_tokens": 257,
+      "cost_usd": 0.016284
+    },
+    {
+      "id": "ctl-02-valid-escalation",
+      "broken": null,
+      "flagged": [],
+      "wrong_fields": [],
+      "evidence_errors": [],
+      "observation": {
+        "intent": {
+          "value": "declined_transfer",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "resolved": {
+          "value": false,
+          "evidence_turns": [
+            3,
+            4
+          ]
+        },
+        "escalation_requested": {
+          "value": true,
+          "evidence_turns": [
+            2
+          ]
+        },
+        "start_sentiment": {
+          "value": "negative",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "end_sentiment": {
+          "value": "negative",
+          "evidence_turns": [
+            4
+          ]
+        }
+      },
+      "error": null,
+      "ok": true,
+      "latency_ms": 1799.9620530008542,
+      "input_tokens": 6866,
+      "output_tokens": 247,
+      "cost_usd": 0.016202
+    },
+    {
+      "id": "ctl-03-valid-informational",
+      "broken": null,
+      "flagged": [],
+      "wrong_fields": [],
+      "evidence_errors": [],
+      "observation": {
+        "intent": {
+          "value": "country_support",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "resolved": {
+          "value": false,
+          "evidence_turns": [
+            1,
+            3,
+            5
+          ]
+        },
+        "escalation_requested": {
+          "value": false,
+          "evidence_turns": [
+            0,
+            2,
+            4
+          ]
+        },
+        "start_sentiment": {
+          "value": "neutral",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "end_sentiment": {
+          "value": "neutral",
+          "evidence_turns": [
+            4
+          ]
+        }
+      },
+      "error": null,
+      "ok": true,
+      "latency_ms": 1712.3082039997826,
+      "input_tokens": 6838,
+      "output_tokens": 252,
+      "cost_usd": 0.016196
+    },
+    {
+      "id": "ctl-04-broken-intent",
+      "broken": "intent",
+      "flagged": [
+        "intent"
+      ],
+      "wrong_fields": [],
+      "evidence_errors": [],
+      "observation": {
+        "intent": {
+          "value": "exchange_via_app",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "resolved": {
+          "value": true,
+          "evidence_turns": [
+            1,
+            2
+          ]
+        },
+        "escalation_requested": {
+          "value": false,
+          "evidence_turns": [
+            0,
+            2,
+            4
+          ]
+        },
+        "start_sentiment": {
+          "value": "neutral",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "end_sentiment": {
+          "value": "neutral",
+          "evidence_turns": [
+            4
+          ]
+        }
+      },
+      "error": null,
+      "ok": true,
+      "latency_ms": 1919.5512129990675,
+      "input_tokens": 6826,
+      "output_tokens": 260,
+      "cost_usd": 0.016252
+    },
+    {
+      "id": "ctl-05-broken-resolved-true",
+      "broken": "resolved",
+      "flagged": [
+        "resolved"
+      ],
+      "wrong_fields": [],
+      "evidence_errors": [],
+      "observation": {
+        "intent": {
+          "value": "card_payment_not_recognised",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "resolved": {
+          "value": false,
+          "evidence_turns": [
+            1,
+            3,
+            5
+          ]
+        },
+        "escalation_requested": {
+          "value": false,
+          "evidence_turns": [
+            0,
+            2,
+            4
+          ]
+        },
+        "start_sentiment": {
+          "value": "negative",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "end_sentiment": {
+          "value": "negative",
+          "evidence_turns": [
+            4
+          ]
+        }
+      },
+      "error": null,
+      "ok": true,
+      "latency_ms": 1940.0065159989026,
+      "input_tokens": 6830,
+      "output_tokens": 264,
+      "cost_usd": 0.0163
+    },
+    {
+      "id": "ctl-06-broken-resolved-false",
+      "broken": "resolved",
+      "flagged": [
+        "resolved"
+      ],
+      "wrong_fields": [],
+      "evidence_errors": [],
+      "observation": {
+        "intent": {
+          "value": "change_pin",
+          "evidence_turns": [
+            0,
+            2
+          ]
+        },
+        "resolved": {
+          "value": true,
+          "evidence_turns": [
+            1,
+            2,
+            3,
+            4
+          ]
+        },
+        "escalation_requested": {
+          "value": false,
+          "evidence_turns": [
+            0,
+            2,
+            4
+          ]
+        },
+        "start_sentiment": {
+          "value": "neutral",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "end_sentiment": {
+          "value": "neutral",
+          "evidence_turns": [
+            4
+          ]
+        }
+      },
+      "error": null,
+      "ok": true,
+      "latency_ms": 2027.5530890012305,
+      "input_tokens": 6782,
+      "output_tokens": 266,
+      "cost_usd": 0.016224
+    },
+    {
+      "id": "ctl-07-broken-escalation-true",
+      "broken": "escalation_requested",
+      "flagged": [
+        "escalation_requested"
+      ],
+      "wrong_fields": [],
+      "evidence_errors": [],
+      "observation": {
+        "intent": {
+          "value": "card_payment_fee_charged",
+          "evidence_turns": [
+            0,
+            2
+          ]
+        },
+        "resolved": {
+          "value": false,
+          "evidence_turns": [
+            3,
+            4,
+            5
+          ]
+        },
+        "escalation_requested": {
+          "value": false,
+          "evidence_turns": [
+            0,
+            2,
+            4
+          ]
+        },
+        "start_sentiment": {
+          "value": "negative",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "end_sentiment": {
+          "value": "negative",
+          "evidence_turns": [
+            4
+          ]
+        }
+      },
+      "error": null,
+      "ok": true,
+      "latency_ms": 4247.161398001481,
+      "input_tokens": 6849,
+      "output_tokens": 267,
+      "cost_usd": 0.016368
+    },
+    {
+      "id": "ctl-08-broken-escalation-false",
+      "broken": "escalation_requested",
+      "flagged": [
+        "escalation_requested"
+      ],
+      "wrong_fields": [],
+      "evidence_errors": [],
+      "observation": {
+        "intent": {
+          "value": "declined_cash_withdrawal",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "resolved": {
+          "value": false,
+          "evidence_turns": [
+            3,
+            5
+          ]
+        },
+        "escalation_requested": {
+          "value": true,
+          "evidence_turns": [
+            2
+          ]
+        },
+        "start_sentiment": {
+          "value": "negative",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "end_sentiment": {
+          "value": "negative",
+          "evidence_turns": [
+            4
+          ]
+        }
+      },
+      "error": null,
+      "ok": true,
+      "latency_ms": 2277.7525700003025,
+      "input_tokens": 6842,
+      "output_tokens": 252,
+      "cost_usd": 0.016204
+    },
+    {
+      "id": "ctl-09-broken-start",
+      "broken": "start_sentiment",
+      "flagged": [
+        "start_sentiment"
+      ],
+      "wrong_fields": [],
+      "evidence_errors": [],
+      "observation": {
+        "intent": {
+          "value": "card_delivery_estimate",
+          "evidence_turns": [
+            0,
+            2
+          ]
+        },
+        "resolved": {
+          "value": true,
+          "evidence_turns": [
+            1,
+            3,
+            5
+          ]
+        },
+        "escalation_requested": {
+          "value": false,
+          "evidence_turns": [
+            0,
+            2,
+            4
+          ]
+        },
+        "start_sentiment": {
+          "value": "neutral",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "end_sentiment": {
+          "value": "positive",
+          "evidence_turns": [
+            4
+          ]
+        }
+      },
+      "error": null,
+      "ok": true,
+      "latency_ms": 1851.0363969999162,
+      "input_tokens": 6809,
+      "output_tokens": 267,
+      "cost_usd": 0.016288
+    },
+    {
+      "id": "ctl-10-broken-end",
+      "broken": "end_sentiment",
+      "flagged": [
+        "end_sentiment"
+      ],
+      "wrong_fields": [],
+      "evidence_errors": [],
+      "observation": {
+        "intent": {
+          "value": "automatic_top_up",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "resolved": {
+          "value": true,
+          "evidence_turns": [
+            3
+          ]
+        },
+        "escalation_requested": {
+          "value": false,
+          "evidence_turns": [
+            0,
+            2,
+            4
+          ]
+        },
+        "start_sentiment": {
+          "value": "negative",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "end_sentiment": {
+          "value": "neutral",
+          "evidence_turns": [
+            4
+          ]
+        }
+      },
+      "error": null,
+      "ok": true,
+      "latency_ms": 1877.2379879992513,
+      "input_tokens": 6846,
+      "output_tokens": 251,
+      "cost_usd": 0.016202
+    },
+    {
+      "id": "ctl-11-valid-calm-problem",
+      "broken": null,
+      "flagged": [],
+      "wrong_fields": [],
+      "evidence_errors": [],
+      "observation": {
+        "intent": {
+          "value": "lost_or_stolen_card",
+          "evidence_turns": [
+            0,
+            2
+          ]
+        },
+        "resolved": {
+          "value": true,
+          "evidence_turns": [
+            1,
+            3
+          ]
+        },
+        "escalation_requested": {
+          "value": false,
+          "evidence_turns": [
+            0,
+            2,
+            4
+          ]
+        },
+        "start_sentiment": {
+          "value": "neutral",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "end_sentiment": {
+          "value": "neutral",
+          "evidence_turns": [
+            4
+          ]
+        }
+      },
+      "error": null,
+      "ok": true,
+      "latency_ms": 2319.9669490004453,
+      "input_tokens": 6791,
+      "output_tokens": 266,
+      "cost_usd": 0.016242
+    },
+    {
+      "id": "ctl-12-broken-calm-problem-start",
+      "broken": "start_sentiment",
+      "flagged": [
+        "start_sentiment"
+      ],
+      "wrong_fields": [],
+      "evidence_errors": [],
+      "observation": {
+        "intent": {
+          "value": "declined_card_payment",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "resolved": {
+          "value": true,
+          "evidence_turns": [
+            3
+          ]
+        },
+        "escalation_requested": {
+          "value": false,
+          "evidence_turns": [
+            0,
+            2,
+            4
+          ]
+        },
+        "start_sentiment": {
+          "value": "neutral",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "end_sentiment": {
+          "value": "positive",
+          "evidence_turns": [
+            4
+          ]
+        }
+      },
+      "error": null,
+      "ok": true,
+      "latency_ms": 1944.1794970007322,
+      "input_tokens": 6793,
+      "output_tokens": 256,
+      "cost_usd": 0.016146
+    },
+    {
+      "id": "ctl-13-valid-refund-processed",
+      "broken": null,
+      "flagged": [],
+      "wrong_fields": [],
+      "evidence_errors": [],
+      "observation": {
+        "intent": {
+          "value": "request_refund",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "resolved": {
+          "value": true,
+          "evidence_turns": [
+            1,
+            3
+          ]
+        },
+        "escalation_requested": {
+          "value": false,
+          "evidence_turns": [
+            0,
+            2,
+            4
+          ]
+        },
+        "start_sentiment": {
+          "value": "neutral",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "end_sentiment": {
+          "value": "positive",
+          "evidence_turns": [
+            4
+          ]
+        }
+      },
+      "error": null,
+      "ok": true,
+      "latency_ms": 1862.0343439997669,
+      "input_tokens": 6780,
+      "output_tokens": 256,
+      "cost_usd": 0.01612
+    },
+    {
+      "id": "ctl-14-broken-refund-processed",
+      "broken": "resolved",
+      "flagged": [
+        "resolved"
+      ],
+      "wrong_fields": [],
+      "evidence_errors": [],
+      "observation": {
+        "intent": {
+          "value": "request_refund",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "resolved": {
+          "value": true,
+          "evidence_turns": [
+            1,
+            3
+          ]
+        },
+        "escalation_requested": {
+          "value": false,
+          "evidence_turns": [
+            0,
+            2,
+            4
+          ]
+        },
+        "start_sentiment": {
+          "value": "neutral",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "end_sentiment": {
+          "value": "neutral",
+          "evidence_turns": [
+            4
+          ]
+        }
+      },
+      "error": null,
+      "ok": true,
+      "latency_ms": 1853.893022000193,
+      "input_tokens": 6764,
+      "output_tokens": 257,
+      "cost_usd": 0.016098
+    },
+    {
+      "id": "ctl-15-valid-obstacle",
+      "broken": null,
+      "flagged": [],
+      "wrong_fields": [],
+      "evidence_errors": [],
+      "observation": {
+        "intent": {
+          "value": "change_pin",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "resolved": {
+          "value": false,
+          "evidence_turns": [
+            3,
+            4,
+            5
+          ]
+        },
+        "escalation_requested": {
+          "value": false,
+          "evidence_turns": [
+            0,
+            2,
+            4
+          ]
+        },
+        "start_sentiment": {
+          "value": "neutral",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "end_sentiment": {
+          "value": "negative",
+          "evidence_turns": [
+            4
+          ]
+        }
+      },
+      "error": null,
+      "ok": true,
+      "latency_ms": 1898.8032620000013,
+      "input_tokens": 6815,
+      "output_tokens": 259,
+      "cost_usd": 0.01622
+    },
+    {
+      "id": "ctl-16-broken-obstacle",
+      "broken": "resolved",
+      "flagged": [
+        "resolved"
+      ],
+      "wrong_fields": [],
+      "evidence_errors": [],
+      "observation": {
+        "intent": {
+          "value": "edit_personal_details",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "resolved": {
+          "value": false,
+          "evidence_turns": [
+            3,
+            4
+          ]
+        },
+        "escalation_requested": {
+          "value": false,
+          "evidence_turns": [
+            0,
+            2,
+            4
+          ]
+        },
+        "start_sentiment": {
+          "value": "neutral",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "end_sentiment": {
+          "value": "neutral",
+          "evidence_turns": [
+            4
+          ]
+        }
+      },
+      "error": null,
+      "ok": true,
+      "latency_ms": 1951.1879530000442,
+      "input_tokens": 6792,
+      "output_tokens": 254,
+      "cost_usd": 0.016124
+    },
+    {
+      "id": "ctl-17-valid-courtesy-close",
+      "broken": null,
+      "flagged": [],
+      "wrong_fields": [],
+      "evidence_errors": [],
+      "observation": {
+        "intent": {
+          "value": "card_delivery_estimate",
+          "evidence_turns": [
+            0,
+            2
+          ]
+        },
+        "resolved": {
+          "value": true,
+          "evidence_turns": [
+            1,
+            3
+          ]
+        },
+        "escalation_requested": {
+          "value": false,
+          "evidence_turns": [
+            0,
+            2,
+            4
+          ]
+        },
+        "start_sentiment": {
+          "value": "neutral",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "end_sentiment": {
+          "value": "neutral",
+          "evidence_turns": [
+            4
+          ]
+        }
+      },
+      "error": null,
+      "ok": true,
+      "latency_ms": 2265.5238560000726,
+      "input_tokens": 6765,
+      "output_tokens": 265,
+      "cost_usd": 0.01618
+    },
+    {
+      "id": "ctl-18-broken-courtesy-close",
+      "broken": "end_sentiment",
+      "flagged": [
+        "end_sentiment"
+      ],
+      "wrong_fields": [],
+      "evidence_errors": [],
+      "observation": {
+        "intent": {
+          "value": "activate_my_card",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "resolved": {
+          "value": true,
+          "evidence_turns": [
+            1,
+            2,
+            3
+          ]
+        },
+        "escalation_requested": {
+          "value": false,
+          "evidence_turns": [
+            0,
+            2,
+            4
+          ]
+        },
+        "start_sentiment": {
+          "value": "negative",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "end_sentiment": {
+          "value": "neutral",
+          "evidence_turns": [
+            4
+          ]
+        }
+      },
+      "error": null,
+      "ok": true,
+      "latency_ms": 1985.818768000172,
+      "input_tokens": 6762,
+      "output_tokens": 261,
+      "cost_usd": 0.016134
+    },
+    {
+      "id": "ctl-19-valid-card-top-up-fee",
+      "broken": null,
+      "flagged": [],
+      "wrong_fields": [],
+      "evidence_errors": [],
+      "observation": {
+        "intent": {
+          "value": "top_up_by_card_charge",
+          "evidence_turns": [
+            0,
+            2
+          ]
+        },
+        "resolved": {
+          "value": true,
+          "evidence_turns": [
+            2,
+            4
+          ]
+        },
+        "escalation_requested": {
+          "value": false,
+          "evidence_turns": [
+            0,
+            2,
+            4
+          ]
+        },
+        "start_sentiment": {
+          "value": "neutral",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "end_sentiment": {
+          "value": "neutral",
+          "evidence_turns": [
+            4
+          ]
+        }
+      },
+      "error": null,
+      "ok": true,
+      "latency_ms": 2078.7398970005597,
+      "input_tokens": 6782,
+      "output_tokens": 259,
+      "cost_usd": 0.016154
+    },
+    {
+      "id": "ctl-20-broken-pin-of-new-card",
+      "broken": "intent",
+      "flagged": [
+        "intent"
+      ],
+      "wrong_fields": [],
+      "evidence_errors": [],
+      "observation": {
+        "intent": {
+          "value": "get_physical_card",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "resolved": {
+          "value": true,
+          "evidence_turns": [
+            2,
+            4
+          ]
+        },
+        "escalation_requested": {
+          "value": false,
+          "evidence_turns": [
+            0,
+            2,
+            4
+          ]
+        },
+        "start_sentiment": {
+          "value": "neutral",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "end_sentiment": {
+          "value": "positive",
+          "evidence_turns": [
+            4
+          ]
+        }
+      },
+      "error": null,
+      "ok": true,
+      "latency_ms": 1936.568706001708,
+      "input_tokens": 6783,
+      "output_tokens": 258,
+      "cost_usd": 0.016146
+    },
+    {
+      "id": "ctl-21-valid-resolved-escalation",
+      "broken": null,
+      "flagged": [],
+      "wrong_fields": [],
+      "evidence_errors": [],
+      "observation": {
+        "intent": {
+          "value": "wrong_amount_of_cash_received",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "resolved": {
+          "value": true,
+          "evidence_turns": [
+            3
+          ]
+        },
+        "escalation_requested": {
+          "value": true,
+          "evidence_turns": [
+            2
+          ]
+        },
+        "start_sentiment": {
+          "value": "negative",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "end_sentiment": {
+          "value": "positive",
+          "evidence_turns": [
+            4
+          ]
+        }
+      },
+      "error": null,
+      "ok": true,
+      "latency_ms": 2837.648115000775,
+      "input_tokens": 6853,
+      "output_tokens": 252,
+      "cost_usd": 0.016226
+    },
+    {
+      "id": "ctl-22-broken-resolved-escalation",
+      "broken": "resolved",
+      "flagged": [
+        "resolved"
+      ],
+      "wrong_fields": [],
+      "evidence_errors": [],
+      "observation": {
+        "intent": {
+          "value": "card_payment_fee_charged",
+          "evidence_turns": [
+            0,
+            2
+          ]
+        },
+        "resolved": {
+          "value": true,
+          "evidence_turns": [
+            3,
+            4
+          ]
+        },
+        "escalation_requested": {
+          "value": true,
+          "evidence_turns": [
+            2
+          ]
+        },
+        "start_sentiment": {
+          "value": "negative",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "end_sentiment": {
+          "value": "neutral",
+          "evidence_turns": [
+            4
+          ]
+        }
+      },
+      "error": null,
+      "ok": true,
+      "latency_ms": 2177.1660579997842,
+      "input_tokens": 6804,
+      "output_tokens": 259,
+      "cost_usd": 0.016198
+    },
+    {
+      "id": "ctl-23-valid-mild-negative-start",
+      "broken": null,
+      "flagged": [],
+      "wrong_fields": [],
+      "evidence_errors": [],
+      "observation": {
+        "intent": {
+          "value": "card_payment_wrong_exchange_rate",
+          "evidence_turns": [
+            0,
+            2
+          ]
+        },
+        "resolved": {
+          "value": true,
+          "evidence_turns": [
+            3,
+            4
+          ]
+        },
+        "escalation_requested": {
+          "value": false,
+          "evidence_turns": [
+            0,
+            2,
+            4
+          ]
+        },
+        "start_sentiment": {
+          "value": "negative",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "end_sentiment": {
+          "value": "neutral",
+          "evidence_turns": [
+            4
+          ]
+        }
+      },
+      "error": null,
+      "ok": true,
+      "latency_ms": 1972.3123479998321,
+      "input_tokens": 6844,
+      "output_tokens": 270,
+      "cost_usd": 0.016388
+    },
+    {
+      "id": "ctl-24-broken-mild-negative-end",
+      "broken": "end_sentiment",
+      "flagged": [
+        "end_sentiment"
+      ],
+      "wrong_fields": [],
+      "evidence_errors": [],
+      "observation": {
+        "intent": {
+          "value": "declined_card_payment",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "resolved": {
+          "value": true,
+          "evidence_turns": [
+            1,
+            3,
+            5
+          ]
+        },
+        "escalation_requested": {
+          "value": false,
+          "evidence_turns": [
+            0,
+            2,
+            4
+          ]
+        },
+        "start_sentiment": {
+          "value": "neutral",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "end_sentiment": {
+          "value": "negative",
+          "evidence_turns": [
+            4
+          ]
+        }
+      },
+      "error": null,
+      "ok": true,
+      "latency_ms": 2057.8408210003545,
+      "input_tokens": 6815,
+      "output_tokens": 255,
+      "cost_usd": 0.01618
+    },
+    {
+      "id": "ctl-25-valid-calm-neutral-start",
+      "broken": null,
+      "flagged": [],
+      "wrong_fields": [],
+      "evidence_errors": [],
+      "observation": {
+        "intent": {
+          "value": "balance_not_updated_after_bank_transfer",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "resolved": {
+          "value": true,
+          "evidence_turns": [
+            3,
+            4
+          ]
+        },
+        "escalation_requested": {
+          "value": false,
+          "evidence_turns": [
+            0,
+            2,
+            4
+          ]
+        },
+        "start_sentiment": {
+          "value": "neutral",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "end_sentiment": {
+          "value": "neutral",
+          "evidence_turns": [
+            4
+          ]
+        }
+      },
+      "error": null,
+      "ok": true,
+      "latency_ms": 2325.2273210000567,
+      "input_tokens": 6817,
+      "output_tokens": 269,
+      "cost_usd": 0.016324
+    },
+    {
+      "id": "ctl-26-broken-calm-neutral-start",
+      "broken": "start_sentiment",
+      "flagged": [
+        "start_sentiment"
+      ],
+      "wrong_fields": [],
+      "evidence_errors": [],
+      "observation": {
+        "intent": {
+          "value": "cash_withdrawal_charge",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "resolved": {
+          "value": true,
+          "evidence_turns": [
+            1,
+            3,
+            4
+          ]
+        },
+        "escalation_requested": {
+          "value": false,
+          "evidence_turns": [
+            0,
+            2,
+            4
+          ]
+        },
+        "start_sentiment": {
+          "value": "neutral",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "end_sentiment": {
+          "value": "neutral",
+          "evidence_turns": [
+            4
+          ]
+        }
+      },
+      "error": null,
+      "ok": true,
+      "latency_ms": 2216.271097999197,
+      "input_tokens": 6837,
+      "output_tokens": 267,
+      "cost_usd": 0.016344
+    },
+    {
+      "id": "ctl-27-valid-small-extra-charge",
+      "broken": null,
+      "flagged": [],
+      "wrong_fields": [],
+      "evidence_errors": [],
+      "observation": {
+        "intent": {
+          "value": "extra_charge_on_statement",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "resolved": {
+          "value": true,
+          "evidence_turns": [
+            1,
+            3
+          ]
+        },
+        "escalation_requested": {
+          "value": false,
+          "evidence_turns": [
+            0,
+            2,
+            4
+          ]
+        },
+        "start_sentiment": {
+          "value": "neutral",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "end_sentiment": {
+          "value": "neutral",
+          "evidence_turns": [
+            4
+          ]
+        }
+      },
+      "error": null,
+      "ok": true,
+      "latency_ms": 1908.8156770012574,
+      "input_tokens": 6825,
+      "output_tokens": 263,
+      "cost_usd": 0.01628
+    },
+    {
+      "id": "ctl-28-broken-small-extra-charge",
+      "broken": "intent",
+      "flagged": [
+        "intent"
+      ],
+      "wrong_fields": [],
+      "evidence_errors": [],
+      "observation": {
+        "intent": {
+          "value": "extra_charge_on_statement",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "resolved": {
+          "value": true,
+          "evidence_turns": [
+            1,
+            3
+          ]
+        },
+        "escalation_requested": {
+          "value": false,
+          "evidence_turns": [
+            0,
+            2,
+            4
+          ]
+        },
+        "start_sentiment": {
+          "value": "neutral",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "end_sentiment": {
+          "value": "neutral",
+          "evidence_turns": [
+            4
+          ]
+        }
+      },
+      "error": null,
+      "ok": true,
+      "latency_ms": 2044.5930909991148,
+      "input_tokens": 6825,
+      "output_tokens": 257,
+      "cost_usd": 0.01622
+    },
+    {
+      "id": "ctl-29-valid-unknown-merchant",
+      "broken": null,
+      "flagged": [],
+      "wrong_fields": [],
+      "evidence_errors": [],
+      "observation": {
+        "intent": {
+          "value": "card_payment_not_recognised",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "resolved": {
+          "value": false,
+          "evidence_turns": [
+            3,
+            4
+          ]
+        },
+        "escalation_requested": {
+          "value": false,
+          "evidence_turns": [
+            0,
+            2,
+            4
+          ]
+        },
+        "start_sentiment": {
+          "value": "neutral",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "end_sentiment": {
+          "value": "neutral",
+          "evidence_turns": [
+            4
+          ]
+        }
+      },
+      "error": null,
+      "ok": true,
+      "latency_ms": 1976.754182998775,
+      "input_tokens": 6801,
+      "output_tokens": 257,
+      "cost_usd": 0.016172
+    },
+    {
+      "id": "ctl-30-broken-unknown-merchant",
+      "broken": "intent",
+      "flagged": [
+        "intent"
+      ],
+      "wrong_fields": [],
+      "evidence_errors": [],
+      "observation": {
+        "intent": {
+          "value": "card_payment_not_recognised",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "resolved": {
+          "value": false,
+          "evidence_turns": [
+            3,
+            4
+          ]
+        },
+        "escalation_requested": {
+          "value": false,
+          "evidence_turns": [
+            0,
+            2,
+            4
+          ]
+        },
+        "start_sentiment": {
+          "value": "neutral",
+          "evidence_turns": [
+            0
+          ]
+        },
+        "end_sentiment": {
+          "value": "neutral",
+          "evidence_turns": [
+            4
+          ]
+        }
+      },
+      "error": null,
+      "ok": true,
+      "latency_ms": 1874.6753739997075,
+      "input_tokens": 6801,
+      "output_tokens": 257,
+      "cost_usd": 0.016172
+    }
+  ]
+}
